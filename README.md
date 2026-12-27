@@ -1,10 +1,8 @@
 # Waveshare ESP32-S3-RLCD-4.2 桌面AI
 
-本项目是适用于 Waveshare ESP32-S3-RLCD-4.2 开发板的完整固件源码，基于[小智 AI（xiaozhi-esp32）](https://github.com/78/xiaozhi-esp32)扩展，集成 AI 语音助手、和风天气、待办/备忘录、番茄钟与白噪音、温湿度/RTC 和电池管理等功能。界面针对 400×300 的 1-bit 反射式 RLCD 重新设计，采用白底黑字、无卡片、单色图标的简洁布局。
+本项目是适用于 Waveshare ESP32-S3-RLCD-4.2 开发板的完整固件源码，基于[小智 AI（xiaozhi-esp32）](https://github.com/ZhouhaoJiang/xiaozhi-esp32)扩展，集成 AI 语音助手、和风天气、待办/备忘录、番茄钟与白噪音、温湿度/RTC 和电池管理等功能。界面针对 400×300 的 1-bit 反射式 RLCD 重新设计，采用白底黑字、无卡片、单色图标的简洁布局。
 
-- 视频演示：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
-- 完整板级说明、MCP 工具和故障排查：[main/boards/waveshare-s3-rlcd-4.2/README.md](main/boards/waveshare-s3-rlcd-4.2/README.md)
-- 项目版本：`v2.2.2`
+- 参考视频演示：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 
 ![主界面](screenshots/z1a4kx-0.webp)![独立天气看板](screenshots/z1m952-0.webp)![番茄钟页](screenshots/z1pjur-0.webp)
 
@@ -82,8 +80,7 @@
 
 ## 固件下载
 
-- 仓库内打包固件：`bin/v2.2.2_waveshare-s3-rlcd-4.2.zip`（解压后为 `merged-binary.bin`）。
-- 运行 GitHub Actions 后，最新构建还会发布到 Releases，并作为 Actions artifact 保留 30 天。
+- 仓库内打包固件：最新构建还会发布到 Releases（解压后为 `merged-binary.bin`）。
 
 > 打包固件会包含编译时填写的和风天气 API Key。公开仓库中的固件仅供自有设备或测试使用；如需对外分发，请使用自己的 API Key 重新编译。
 
@@ -190,7 +187,6 @@ main/                                 ESP-IDF 固件源码
 main/boards/waveshare-s3-rlcd-4.2/    板级代码、界面、MCP 工具和详细文档
 scripts/release.py                    自动选择板型、构建并打包固件
 partitions/                           分区表
-docs/                                 设计与协议文档
 bin/                                  已打包固件（含 merged-binary.bin）
 screenshots/                          刷写说明截图
 .github/workflows/build-release.yml   GitHub Actions 自动构建和发布固件

@@ -6,6 +6,8 @@
 - 完整板级说明、MCP 工具和故障排查：[main/boards/waveshare-s3-rlcd-4.2/README.md](main/boards/waveshare-s3-rlcd-4.2/README.md)
 - 项目版本：`v2.2.2`
 
+![主界面](screenshots/z1a4kx-0.webp)![独立天气看板](screenshots/z1m952-0.webp)![番茄钟页](screenshots/z1pjur-0.webp)
+
 ## 功能
 
 ### 显示与页面

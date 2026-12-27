@@ -1,4 +1,4 @@
-# Waveshare ESP32-S3-RLCD-4.2 桌面AI
+# Waveshare ESP32-S3-RLCD-4.2 桌面AI便签
 
 本项目是适用于 Waveshare ESP32-S3-RLCD-4.2 开发板的完整固件源码，基于[小智 AI（xiaozhi-esp32）](https://github.com/ZhouhaoJiang/xiaozhi-esp32)扩展，集成 AI 语音助手、和风天气、待办/备忘录、番茄钟与白噪音、温湿度/RTC 和电池管理等功能。界面针对 400×300 的 1-bit 反射式 RLCD 重新设计，采用白底黑字、无卡片、单色图标的简洁布局。
 

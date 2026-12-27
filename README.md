@@ -187,7 +187,6 @@ main/                                 ESP-IDF 固件源码
 main/boards/waveshare-s3-rlcd-4.2/    板级代码、界面、MCP 工具和详细文档
 scripts/release.py                    自动选择板型、构建并打包固件
 partitions/                           分区表
-bin/                                  已打包固件（含 merged-binary.bin）
 screenshots/                          刷写说明截图
 .github/workflows/build-release.yml   GitHub Actions 自动构建和发布固件
 ```

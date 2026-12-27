@@ -33,6 +33,7 @@
 #include "application.h"
 #include "lvgl_theme.h"
 #include "managers/memo_utils.h"
+#include "managers/memos_manager.h"
 
 LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(font_puhui_14_italic);
@@ -111,9 +112,10 @@ CustomLcdDisplay::CustomLcdDisplay(esp_lcd_panel_io_handle_t panel_io,
         return;
     }
 
-    // 4. 创建主界面 + 天气看板 + 番茄钟页 UI
-    ESP_LOGI(TAG, "创建主界面 + 天气看板 + 番茄钟页 UI");
+    // 4. 创建主界面 + 备忘录 + 天气看板 + 番茄钟页 UI
+    ESP_LOGI(TAG, "创建主界面 + 备忘录 + 天气看板 + 番茄钟页 UI");
     SetupWeatherUI();
+    SetupMemosUI();
     SetupWeatherBoardUI();
     SetupPomodoroUI();
     // 告诉显示框架：当前自定义 UI 已经初始化完成
@@ -516,6 +518,7 @@ void CustomLcdDisplay::SetTheme(Theme* theme) {
 void CustomLcdDisplay::ApplyDisplayMode() {
     // 先隐藏所有页面
     if (weather_page_) lv_obj_add_flag(weather_page_, LV_OBJ_FLAG_HIDDEN);
+    if (memos_page_) lv_obj_add_flag(memos_page_, LV_OBJ_FLAG_HIDDEN);
     if (weather_board_page_) lv_obj_add_flag(weather_board_page_, LV_OBJ_FLAG_HIDDEN);
     if (pomodoro_page_) lv_obj_add_flag(pomodoro_page_, LV_OBJ_FLAG_HIDDEN);
 
@@ -523,6 +526,9 @@ void CustomLcdDisplay::ApplyDisplayMode() {
     switch (display_mode_) {
         case MODE_WEATHER:
             if (weather_page_) lv_obj_remove_flag(weather_page_, LV_OBJ_FLAG_HIDDEN);
+            break;
+        case MODE_MEMOS:
+            if (memos_page_) lv_obj_remove_flag(memos_page_, LV_OBJ_FLAG_HIDDEN);
             break;
         case MODE_WEATHER_BOARD:
             if (weather_board_page_) lv_obj_remove_flag(weather_board_page_, LV_OBJ_FLAG_HIDDEN);
@@ -533,18 +539,35 @@ void CustomLcdDisplay::ApplyDisplayMode() {
     }
 }
 
-void CustomLcdDisplay::CycleDisplayMode() {
+void CustomLcdDisplay::CycleDisplayMode(bool advance_memos_pages) {
     DisplayLockGuard lock(this);
-    // 三页循环：主界面 → 天气看板 → 番茄钟 → 主界面
+    if (advance_memos_pages && display_mode_ == MODE_MEMOS &&
+        memos_page_count_ > 1 && memos_page_index_ + 1 < memos_page_count_) {
+        ++memos_page_index_;
+        ShowMemosPageLocked();
+        ESP_LOGI(TAG, "备忘录翻页: %lu/%lu",
+                 static_cast<unsigned long>(memos_page_index_ + 1),
+                 static_cast<unsigned long>(memos_page_count_));
+        return;
+    }
+
+    // 四页循环：主界面 → 备忘录 → 天气看板 → 番茄钟 → 主界面
     switch (display_mode_) {
-        case MODE_WEATHER:       display_mode_ = MODE_WEATHER_BOARD; break;
+        case MODE_WEATHER:       display_mode_ = MODE_MEMOS; break;
+        case MODE_MEMOS:         display_mode_ = MODE_WEATHER_BOARD; break;
         case MODE_WEATHER_BOARD: display_mode_ = MODE_POMODORO; break;
         case MODE_POMODORO:      display_mode_ = MODE_WEATHER; break;
     }
     ApplyDisplayMode();
+    if (display_mode_ == MODE_MEMOS) {
+        memos_page_index_ = 0;
+        ShowMemosPageLocked();
+        MemosManager::getInstance().requestRefreshIfDue();
+    }
     const char* name = "未知";
     switch (display_mode_) {
         case MODE_WEATHER:       name = "主界面"; break;
+        case MODE_MEMOS:         name = "备忘录"; break;
         case MODE_WEATHER_BOARD: name = "天气看板"; break;
         case MODE_POMODORO:      name = "番茄钟"; break;
     }
@@ -557,6 +580,18 @@ void CustomLcdDisplay::SwitchToWeatherPage() {
         display_mode_ = MODE_WEATHER;
         ApplyDisplayMode();
         ESP_LOGI(TAG, "自动切换到天气页");
+    }
+}
+
+void CustomLcdDisplay::SwitchToMemosPage() {
+    DisplayLockGuard lock(this);
+    if (display_mode_ != MODE_MEMOS) {
+        display_mode_ = MODE_MEMOS;
+        ApplyDisplayMode();
+        memos_page_index_ = 0;
+        ShowMemosPageLocked();
+        MemosManager::getInstance().requestRefreshIfDue();
+        ESP_LOGI(TAG, "自动切换到备忘录页");
     }
 }
 

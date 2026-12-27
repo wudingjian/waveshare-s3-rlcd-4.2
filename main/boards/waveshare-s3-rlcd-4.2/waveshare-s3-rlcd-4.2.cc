@@ -27,6 +27,7 @@ LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(font_puhui_16_1);
 #include "managers/weather_manager.h"
 #include "managers/memo_utils.h"
+#include "managers/provisioning_config.h"
 
 #define TAG "waveshare_rlcd_4_2"
 
@@ -362,10 +363,10 @@ private:
         // ===== 屏幕切换工具（语音可调用）=====
         mcp_server.AddTool(
             "self.disp.switch",
-            "Switch display page among the main screen, standalone weather board and pomodoro.\n"
-            "Use when user says: '打开主界面', '打开天气页', '打开天气看板', '切换屏幕', '打开番茄钟页面', 'switch screen'.\n"
+            "Switch display page among the main screen, memos, standalone weather board and pomodoro.\n"
+            "Use when user says: '打开主界面', '打开天气页', '打开天气看板', '打开备忘录页', '切换屏幕', '打开番茄钟页面', 'switch screen'.\n"
             "Args:\n"
-            "  `mode`: 'toggle' | 'main' | 'weather' | 'board' | 'pomodoro' (default: 'toggle').\n"
+            "  `mode`: 'toggle' | 'main' | 'weather' | 'memos' | 'board' | 'pomodoro' (default: 'toggle').\n"
             "    'weather' means the compact main screen; 'board' means the 6-day weather detail board.",
             PropertyList({
                 Property("mode", kPropertyTypeString, std::string("toggle"))
@@ -387,17 +388,22 @@ private:
                 display_->NotifyUserActivity();
 
                 if (mode == "toggle") {
-                    display_->CycleDisplayMode();
+                    // Voice/API toggle still switches screens; only the USER
+                    // button pages through an overlong memo first.
+                    display_->CycleDisplayMode(false);
                 } else if (mode == "main" || mode == "weather") {
                     display_->SwitchToWeatherPage();
+                } else if (mode == "memos" || mode == "memo") {
+                    display_->SwitchToMemosPage();
                 } else if (mode == "board" || mode == "weather_board" || mode == "detail") {
                     display_->SwitchToWeatherBoardPage();
                 } else if (mode == "pomodoro") {
                     display_->SwitchToPomodoroPage();
                 } else {
-                    return std::string("参数 mode 无效，请使用 toggle/main/weather/board/pomodoro");
+                    return std::string("参数 mode 无效，请使用 toggle/main/weather/memos/board/pomodoro");
                 }
 
+                if (display_->IsMemosMode()) return std::string("已切换到备忘录页");
                 if (display_->IsWeatherBoardMode()) return std::string("已切换到天气看板");
                 if (display_->IsPomodoroMode()) return std::string("已切换到番茄钟页");
                 return std::string("已切换到主界面");
@@ -991,6 +997,7 @@ private:
 
 public:
     CustomBoard() : boot_button_(BOOT_BUTTON_GPIO), user_button_(USER_BUTTON_GPIO) {    
+        provisioning::RegisterProvisioningService();
         InitializeI2c();
         InitializeSensors();  // 在 I2C 初始化后立即初始化传感器
         InitializeSdcard();   // SD 卡初始化（白噪音播放需要）

@@ -19,5 +19,8 @@ main/mmap_generate_emoji.h
 mmap_generate_*.h
 .clangd
 
-# 敏感配置文件（密钥等），只提交 .example 模板
+# 其他开发板的同名文件仍按潜在敏感配置忽略
 secret_config.h
+
+# 本板的公开配置只保留时区、NTP 和非敏感刷新参数，不含凭证
+!main/boards/waveshare-s3-rlcd-4.2/secret_config.h

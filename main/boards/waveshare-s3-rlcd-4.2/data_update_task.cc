@@ -29,7 +29,9 @@
 #include "managers/sensor_manager.h"
 #include "managers/weather_manager.h"
 #include "managers/pomodoro_manager.h"
+#include "managers/memos_manager.h"
 #include "managers/memo_utils.h"
+#include "managers/provisioning_config.h"
 #include "secret_config.h"
 #include "config.h"
 
@@ -46,10 +48,12 @@ static const char *TAG = "DataUpdate";
 
 void CustomLcdDisplay::StartDataUpdateTask() {
     // 启用和风天气自动刷新；与 MCP 手动写入共用同一份天气缓存
-    WeatherManager::getInstance().setApiConfig(
-        WEATHER_API_KEY,
-        WEATHER_API_HOST
-    );
+    const provisioning::WeatherServiceConfig weather_config =
+        provisioning::LoadWeatherServiceConfig();
+    WeatherManager::getInstance().setApiConfig(weather_config.api_key.c_str(),
+                                               weather_config.api_host.c_str());
+    // Memos 自动刷新（仅在配置了 Memos 访问令牌时启动）
+    MemosManager::getInstance().start();
     
     // 栈从 16KB 下调到 8KB，给音频/MQTT 留更多 SRAM 余量
     // 优先级保持较低，避免与语音收发实时链路抢占 CPU
@@ -77,6 +81,7 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
     int cached_battery_level = 0;
     bool cached_charging = false, cached_discharging = false;
     bool battery_cached = false;
+    uint32_t last_memos_version = 0xFFFFFFFFu;
     
     // 等待一会让系统启动完成
     vTaskDelay(pdMS_TO_TICKS(3000));
@@ -235,6 +240,16 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
             // 刷新独立天气看板（内部按分钟/数据版本/传感器变化做缓存）
             self->RefreshWeatherBoardInternal();
         }  // DisplayLockGuard 自动释放
+
+        // ===== Memos 页面刷新 =====
+        {
+            auto& memos = MemosManager::getInstance();
+            const uint32_t memos_version = memos.getVersion();
+            if (memos_version != last_memos_version || minute_changed) {
+                last_memos_version = memos_version;
+                self->RefreshMemosDisplay();
+            }
+        }
 
         // ===== 跨日时刷新待办，自动清理昨日完成的待办 =====
         int memo_day_key = (timeinfo.tm_year + 1900) * 1000 + timeinfo.tm_yday;

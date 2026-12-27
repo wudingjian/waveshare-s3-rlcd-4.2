@@ -9,7 +9,7 @@
 #include "managers/sensor_manager.h"
 #include "managers/weather_manager.h"
 
-// 主界面 + 天气看板 + 番茄钟（400x300, 1-bit 单色 RLCD）
+// 主界面 + 备忘录 + 天气看板 + 番茄钟（400x300, 1-bit 单色 RLCD）
 //
 // 主界面（白底黑字、无框格，仅两条横线）：
 //   双行顶栏 64px：左侧大时间跨两行；右侧第一行 日期/星期/WiFi/电池/百分比，
@@ -19,6 +19,7 @@
 // 代码拆分为多个文件：
 //   rlcd_driver.h/cc      - RLCD 硬件驱动层（SPI、像素映射、初始化命令）
 //   weather_ui.cc          - 主界面 UI 布局（SetupWeatherUI）
+//   memos_ui.cc            - 远端 Memos 只读备忘录页（SetupMemosUI）
 //   weather_board_ui.cc    - 独立天气看板 UI（SetupWeatherBoardUI）
 //   pomodoro_ui.cc         - 番茄钟 UI 布局（SetupPomodoroUI）
 //   data_update_task.cc    - 后台数据更新任务（时间/天气/传感器/电池/WiFi/AI状态/番茄钟）
@@ -29,6 +30,7 @@ private:
         MODE_WEATHER = 0,
         MODE_WEATHER_BOARD = 1,
         MODE_POMODORO = 2,
+        MODE_MEMOS = 3,
     };
     DisplayMode display_mode_ = MODE_WEATHER;
 
@@ -37,6 +39,7 @@ private:
     lv_obj_t *weather_page_ = nullptr;
     lv_obj_t *weather_board_page_ = nullptr;
     lv_obj_t *pomodoro_page_ = nullptr;
+    lv_obj_t *memos_page_ = nullptr;
 
     // ===== 双行顶栏 =====
     lv_obj_t *time_label_ = nullptr;        // 大时间，跨两行
@@ -55,6 +58,17 @@ private:
     lv_obj_t *memo_row_text_[10] = {};
     lv_obj_t *memo_row_text_shadow_[10] = {};  // 重复项的第二遍文字，用于仿粗体
     lv_obj_t *memo_row_strike_[10] = {};
+
+    // ===== 远端 Memos 只读页 =====
+    lv_obj_t *memos_title_label_ = nullptr;
+    lv_obj_t *memos_status_label_ = nullptr;
+    lv_obj_t *memos_content_ = nullptr;
+    lv_obj_t *memos_content_label_ = nullptr;
+    lv_obj_t *memos_content_spacer_ = nullptr;
+    std::string memos_status_base_;
+    uint32_t memos_page_height_ = 0;
+    uint32_t memos_page_count_ = 0;
+    uint32_t memos_page_index_ = 0;
 
     // ===== 单行 AI 对话 =====
     lv_obj_t *chat_status_label_ = nullptr; // AI 单行文字（长内容横向滚动）
@@ -103,6 +117,7 @@ private:
     void SetupWeatherUI();
     void SetupWeatherBoardUI();
     void SetupPomodoroUI();
+    void SetupMemosUI();
     void ApplyDisplayMode();
     void RefreshWeatherBoardInternal();
     void UpdateWeatherBoardStatusIcons(const void* wifi_src, const void* battery_src,
@@ -160,7 +175,12 @@ public:
     // 刷新主界面待办列表（从 NVS 读取后格式化显示）
     void RefreshMemoDisplay();           // 自动获取锁（外部调用用这个）
     void RefreshMemoDisplayInternal();   // 不获取锁（已持锁时用这个，避免死锁）
-    void CycleDisplayMode();
+    void RefreshMemosDisplay();          // 刷新远端 Memos 只读页
+    void ShowMemosPageLocked();
+    void UpdateMemosStatusLocked();
+    void CycleDisplayMode(bool advance_memos_pages = true);
+    bool IsMemosMode() const { return display_mode_ == MODE_MEMOS; }
+    void SwitchToMemosPage();
     bool IsPomodoroMode() const { return display_mode_ == MODE_POMODORO; }
     void SwitchToPomodoroPage();
 

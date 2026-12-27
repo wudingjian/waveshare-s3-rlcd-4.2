@@ -13,101 +13,93 @@ on:
         type: string
         default: 'devapi.qweather.com'
 
+permissions:
+  contents: write
+
 env:
   IDF_VERSION: "v5.5.2"
   BOARD_NAME: "waveshare-s3-rlcd-4.2"
-  UPSTREAM_REPO: "https://github.com/ZhouhaoJiang/xiaozhi-esp32"
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
-    
+
     steps:
-    - name: Generate version number
-      id: version
-      run: |
-        # 生成版本号：YYYY.MM.DD-HHMMSS
-        VERSION=$(date -u +"%Y.%m.%d-%H%M%S")
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "Generated version: $VERSION"
-    
-    - name: Display user inputs
-      run: |
-        echo "Weather API Key: ${{ github.event.inputs.weather_api_key }}"
-        echo "Weather API Host: ${{ github.event.inputs.weather_api_host }}"
-    
-    - name: Checkout current repository
-      uses: actions/checkout@v4
-    
-    - name: Clone xiaozhi-esp32 repository
-      run: |
-        echo "Cloning upstream repository..."
-        rm -rf xiaozhi-esp32
-        git clone --depth 1 ${{ env.UPSTREAM_REPO }}
-        cd xiaozhi-esp32
-        echo "Upstream commit: $(git rev-parse HEAD)"
-    
-    - name: Create secret_config.h with user inputs
-      run: |
-        cd xiaozhi-esp32
-        # 首先复制示例文件
-        cp ./main/boards/${{ env.BOARD_NAME }}/secret_config.h.example ./main/boards/${{ env.BOARD_NAME }}/secret_config.h
-        
-        # 替换 API Key
-        sed -i "s/your_qweather_api_key_here/${{ github.event.inputs.weather_api_key }}/g" ./main/boards/${{ env.BOARD_NAME }}/secret_config.h
-        
-        # 替换 API Host
-        sed -i "s/your_host.re.qweatherapi.com/${{ github.event.inputs.weather_api_host }}/g" ./main/boards/${{ env.BOARD_NAME }}/secret_config.h
-        
-        echo "✅ secret_config.h created with user inputs"
-        echo ""
-        echo "=== secret_config.h 内容预览 ==="
-        cat ./main/boards/${{ env.BOARD_NAME }}/secret_config.h
-        echo "================================"
-    
-    - name: Build firmware using Docker
-      run: |
-        cd xiaozhi-esp32
-        echo "Starting firmware build..."
-        docker run --rm \
-          -v $PWD:/project \
-          -w /project \
-          espressif/idf:${{ env.IDF_VERSION }} \
-          bash -c "source \$IDF_PATH/export.sh && python scripts/release.py ${{ env.BOARD_NAME }} --name ${{ env.BOARD_NAME }}"
-        echo "Build completed!"
-    
-    - name: List generated firmware files
-      run: |
-        echo "Generated files in releases directory:"
-        ls -la ./xiaozhi-esp32/releases/
-        echo ""
-        echo "ZIP files found:"
-        find ./xiaozhi-esp32/releases -name "*.zip" -type f
-    
-    - name: Create Release with date-based version
-      uses: softprops/action-gh-release@v1
-      with:
-        name: Release ${{ steps.version.outputs.version }}
-        tag_name: ${{ steps.version.outputs.version }}
-        draft: false
-        prerelease: false
-        generate_release_notes: true
-        files: |
-          ./xiaozhi-esp32/releases/*.zip
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    
-    - name: Upload firmware as artifact (for debugging)
-      uses: actions/upload-artifact@v4
-      with:
-        name: firmware-${{ steps.version.outputs.version }}
-        path: |
-          ./xiaozhi-esp32/releases/*.zip
-        retention-days: 30
-    
-    - name: Clean up secret_config.h
-      run: |
-        cd xiaozhi-esp32
-        # 清理敏感信息
-        rm -f ./main/boards/${{ env.BOARD_NAME }}/secret_config.h
-        echo "✅ secret_config.h 已清理"
+      - name: Generate version number
+        id: version
+        run: |
+          # 生成版本号：YYYY.MM.DD-HHMMSS
+          VERSION=$(date -u +"%Y.%m.%d-%H%M%S")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Generated version: $VERSION"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create secret_config.h
+        env:
+          WEATHER_API_KEY: ${{ github.event.inputs.weather_api_key }}
+          WEATHER_API_HOST: ${{ github.event.inputs.weather_api_host }}
+          BOARD_NAME: ${{ env.BOARD_NAME }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          board = os.environ["BOARD_NAME"]
+          example = Path("main/boards") / board / "secret_config.h.example"
+          target = Path("main/boards") / board / "secret_config.h"
+          text = example.read_text(encoding="utf-8")
+
+          key = os.environ["WEATHER_API_KEY"].replace('"', '\\"')
+          host = os.environ["WEATHER_API_HOST"].replace('"', '\\"')
+          if not key or not host:
+              raise SystemExit("WEATHER_API_KEY and WEATHER_API_HOST are required")
+
+          for placeholder in ("your_qweather_api_key_here", "your_host.re.qweatherapi.com"):
+              if placeholder not in text:
+                  raise SystemExit(f"missing placeholder in secret_config.h.example: {placeholder}")
+
+          text = text.replace("your_qweather_api_key_here", key)
+          text = text.replace("your_host.re.qweatherapi.com", host)
+          target.write_text(text, encoding="utf-8")
+          print("secret_config.h created (values not shown)")
+          PY
+
+      - name: Build firmware using Docker
+        run: |
+          docker run --rm \
+            -v "$PWD":/project \
+            -w /project \
+            "espressif/idf:${{ env.IDF_VERSION }}" \
+            bash -c 'source $IDF_PATH/export.sh && python scripts/release.py "$1" --name "$1"' _ "${{ env.BOARD_NAME }}"
+
+      - name: List generated firmware
+        run: |
+          ls -la releases/
+          find releases -maxdepth 1 -name '*.zip' -type f
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ steps.version.outputs.version }}
+          tag_name: ${{ steps.version.outputs.version }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            releases/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ steps.version.outputs.version }}
+          path: releases/*.zip
+          retention-days: 30
+
+      - name: Remove generated secret config
+        if: always()
+        run: |
+          rm -f "main/boards/${{ env.BOARD_NAME }}/secret_config.h"

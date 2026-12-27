@@ -8,6 +8,7 @@
 // - 电池状态 / WiFi 图标更新
 // - AI 状态文字更新
 // - 备忘闹钟检查
+// - Memos 新增条目提示（提示音 + AI 单行栏）
 
 #include "custom_lcd_display.h"
 
@@ -248,6 +249,23 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
             if (memos_version != last_memos_version || minute_changed) {
                 last_memos_version = memos_version;
                 self->RefreshMemosDisplay();
+            }
+        }
+
+        // ===== Memos 新增提醒 =====
+        // 只在设备空闲时消费成功刷新得到的新增条目；首次成功刷新仅建立基线。
+        // 没有新增时不播放声音、不改动底部单行 AI 提示栏。
+        if (ds == kDeviceStateIdle &&
+            app.GetDeviceState() == kDeviceStateIdle) {
+            const auto new_items = MemosManager::getInstance().takeNewItems();
+            if (!new_items.empty()) {
+                char notice[80] = {};
+                std::snprintf(notice, sizeof(notice),
+                              "Memos 新增了 %u 条备忘录",
+                              static_cast<unsigned>(new_items.size()));
+                app.Alert("Memos", notice, "happy", Lang::Sounds::OGG_POPUP);
+                ESP_LOGI(TAG, "🔔 Memos 新增 %u 条，已提示",
+                         static_cast<unsigned>(new_items.size()));
             }
         }
 

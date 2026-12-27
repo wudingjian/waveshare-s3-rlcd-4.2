@@ -31,6 +31,21 @@ constexpr uint32_t kNetworkRetryMs = 60U * 1000U;
 constexpr uint32_t kNoNetworkPollMs = 5U * 1000U;
 constexpr uint32_t kNotIdlePollMs = 1000U;
 
+std::string FallbackMemoId(const std::string& text, bool has_created_time,
+                           std::time_t created_time) {
+    uint64_t hash = 1469598103934665603ULL;
+    for (unsigned char ch : text) {
+        hash ^= ch;
+        hash *= 1099511628211ULL;
+    }
+    char suffix[48] = {};
+    if (has_created_time) {
+        std::snprintf(suffix, sizeof(suffix), ":%lld",
+                      static_cast<long long>(created_time));
+    }
+    return "fallback:" + std::to_string(hash) + suffix;
+}
+
 struct ResponseContext {
     std::string body;
     bool too_large = false;
@@ -88,6 +103,13 @@ uint32_t MemosManager::getVersion() const {
 MemosManager::Snapshot MemosManager::getSnapshot() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return snapshot_;
+}
+
+std::vector<MemosManager::Item> MemosManager::takeNewItems() {
+    std::vector<Item> items;
+    std::lock_guard<std::mutex> lock(mutex_);
+    items.swap(pending_new_items_);
+    return items;
 }
 
 void MemosManager::start() {
@@ -290,6 +312,10 @@ void MemosManager::fetch() {
         if (plain.empty()) continue;
         Item item;
         item.text = std::move(plain);
+        cJSON* name = cJSON_GetObjectItemCaseSensitive(memo, "name");
+        if (cJSON_IsString(name) && name->valuestring) {
+            item.id = name->valuestring;
+        }
         cJSON* created = cJSON_GetObjectItemCaseSensitive(memo, "createTime");
         if (cJSON_IsString(created) && created->valuestring) {
             std::time_t created_time = 0;
@@ -298,12 +324,31 @@ void MemosManager::fetch() {
                 item.created_time = created_time;
             }
         }
+        if (item.id.empty()) {
+            item.id = FallbackMemoId(item.text, item.has_created_time,
+                                     item.created_time);
+        }
         items.push_back(std::move(item));
     }
     cJSON_Delete(root);
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<memos_tracker::Entry> observed;
+        observed.reserve(items.size());
+        for (const Item& item : items) {
+            memos_tracker::Entry entry;
+            entry.id = item.id;
+            entry.has_created_time = item.has_created_time;
+            entry.created_time = item.created_time;
+            observed.push_back(std::move(entry));
+        }
+        const std::vector<std::size_t> new_indices = tracker_.Observe(observed);
+        for (std::size_t index : new_indices) {
+            if (index < items.size()) {
+                pending_new_items_.push_back(items[index]);
+            }
+        }
         snapshot_.items = std::move(items);
         snapshot_.state = snapshot_.items.empty() ? State::EMPTY : State::OK;
         snapshot_.last_success = time(nullptr);

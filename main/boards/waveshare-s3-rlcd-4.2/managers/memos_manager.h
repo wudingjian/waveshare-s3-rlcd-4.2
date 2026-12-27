@@ -10,6 +10,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "memos_tracker.h"
+
 class MemosManager {
 public:
     enum class State {
@@ -25,6 +27,7 @@ public:
     };
 
     struct Item {
+        std::string id;
         std::string text;
         bool has_created_time = false;
         std::time_t created_time = 0;
@@ -45,6 +48,7 @@ public:
     void requestRefreshIfDue();
     Snapshot getSnapshot() const;
     uint32_t getVersion() const;
+    std::vector<Item> takeNewItems();
 
 private:
     MemosManager();
@@ -56,6 +60,8 @@ private:
 
     mutable std::mutex mutex_;
     Snapshot snapshot_;
+    std::vector<Item> pending_new_items_;
+    memos_tracker::Tracker tracker_;
     std::string base_url_;
     std::string token_;
     int fetch_limit_ = 5;

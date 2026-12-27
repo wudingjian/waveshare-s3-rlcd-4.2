@@ -90,7 +90,7 @@ set(EMOTE_RESOLUTION "320_240")
 # Set default assets if the board uses partition table V2
 if(CONFIG_BOARD_TYPE_WAVESHARE_S3_RLCD_4_2)
     set(BOARD_TYPE "waveshare-s3-rlcd-4.2")
-    set(BUILTIN_TEXT_FONT font_puhui_basic_30_4)
+    set(BUILTIN_TEXT_FONT font_puhui_16_1)
     set(BUILTIN_ICON_FONT font_awesome_30_4)
     set(DEFAULT_EMOJI_COLLECTION twemoji_32)
 else()
@@ -98,7 +98,7 @@ else()
     # 本仓库只保留目标板，因此这里用同一块配置作为引导默认值；
     # release.py 随后会追加 CONFIG_BOARD_TYPE_WAVESHARE_S3_RLCD_4_2=y 再编译。
     set(BOARD_TYPE "waveshare-s3-rlcd-4.2")
-    set(BUILTIN_TEXT_FONT font_puhui_basic_30_4)
+    set(BUILTIN_TEXT_FONT font_puhui_16_1)
     set(BUILTIN_ICON_FONT font_awesome_30_4)
     set(DEFAULT_EMOJI_COLLECTION twemoji_32)
 endif()

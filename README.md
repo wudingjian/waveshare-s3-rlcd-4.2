@@ -1,6 +1,6 @@
-# Waveshare ESP32-S3-RLCD-4.2 桌面AI便签
+# 会说话的桌面 AI 助手（番茄钟/备忘录/天气）微雪 ESP32-S3 （waveshare-s3-rlcd-4.2）
 
-本项目是适用于 Waveshare ESP32-S3-RLCD-4.2 开发板的完整固件源码，基于[小智 AI（xiaozhi-esp32）](https://github.com/ZhouhaoJiang/xiaozhi-esp32)扩展，集成 AI 语音助手、和风天气、待办/备忘录、番茄钟与白噪音、温湿度/RTC 和电池管理等功能。界面针对 400×300 的 1-bit 反射式 RLCD 重新设计，采用白底黑字、无卡片、单色图标的简洁布局。
+本项目是适用于 Waveshare ESP32-S3-RLCD-4.2 开发板的完整固件源码，基于[ZhouhaoJiang/xiaozhi-esp32](https://github.com/ZhouhaoJiang/xiaozhi-esp32)扩展，集成 AI 语音助手、和风天气、待办/备忘录、番茄钟与白噪音、温湿度/RTC 和电池管理等功能。界面针对 400×300 的 1-bit 反射式 RLCD 重新设计，采用白底黑字、无卡片、单色图标的简洁布局。
 
 - 参考视频演示：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 
@@ -31,7 +31,7 @@
 - 重复提醒使用粗体，末尾标注循环周期/时间，例如 `吃药（每日 08:00）`、`周会（每周五 15:00）`、`打卡（工作日 09:00）`。
 - 支持自然语言日期（今天/明天/后天/下周五/2月15日/3天后等）以及 `daily`、`weekly`、`workday` 重复规则。
 - 可通过 AI 语音新增、查看、编辑、标记完成、清空备忘；数据保存在 NVS。
-- 到点语音播报已取消：提醒时只显示屏幕信息并播放提示音，不会再调用小智语音/TTS，也不会进入聆听状态。
+- 到点提醒时只显示屏幕信息并播放提示音。
 
 ### 天气站
 
@@ -80,7 +80,7 @@
 
 ## 固件下载
 
-- 仓库内打包固件：最新构建还会发布到 Releases（解压后为 `merged-binary.bin`）。
+- 本仓库不存放成品固件；运行 GitHub Actions 构建完成后，固件会发布到 Releases（解压后为 `merged-binary.bin`）。
 
 > 打包固件会包含编译时填写的和风天气 API Key。公开仓库中的固件仅供自有设备或测试使用；如需对外分发，请使用自己的 API Key 重新编译。
 
@@ -148,12 +148,13 @@ build/merged-binary.bin
 source $IDF_PATH/export.sh
 python scripts/release.py waveshare-s3-rlcd-4.2 --name waveshare-s3-rlcd-4.2
 ```
-
 也可以参考[板级 README 的“编译和烧录”章节](main/boards/waveshare-s3-rlcd-4.2/README.md)使用 `idf.py` 直接编译和烧录。
 
 ## 烧录固件
 
 打包固件为 `merged-binary.bin`，烧录地址是 **0x000**。
+
+> 本版调整了 16MB Flash 分区：`ota_0`、`ota_1` 各扩大到 5.94MiB，`assets` 分区移动到 `0xC00000` 并调整为 4MiB。旧分区固件必须通过 USB 全量烧录一次新的 `merged-binary.bin`，不能仅通过 OTA 完成分区迁移；全量烧录时如不希望丢失待办和设置，请不要整片擦除 NVS。完成迁移后，同一分区布局下的后续固件可继续使用 OTA。
 
 ### Flash Download Tool
 
@@ -194,7 +195,7 @@ screenshots/                          刷写说明截图
 ## 相关链接
 
 - [XiaoZhi ESP32 上游项目](https://github.com/78/xiaozhi-esp32)
-- [本项目源码](https://github.com/wudingjian/waveshare-s3-rlcd-4.2)
+- [上游项目源码](https://github.com/ZhouhaoJiang/xiaozhi-esp32)
 - [Waveshare 官方 Wiki](https://www.waveshare.com/wiki/ESP32-S3-RLCD-4.2)
 - [和风天气开发平台](https://dev.qweather.com/)
 - [天气看板布局参考 wickenzh/ESP32-S3-RLCD-4.2](https://github.com/wickenzh/ESP32-S3-RLCD-4.2)

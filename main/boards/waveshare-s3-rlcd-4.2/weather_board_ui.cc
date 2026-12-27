@@ -21,7 +21,7 @@
 LV_FONT_DECLARE(alibaba_puhui_16);
 LV_FONT_DECLARE(alibaba_puhui_24);
 LV_FONT_DECLARE(alibaba_puhui_48);
-LV_FONT_DECLARE(font_puhui_16_4);
+LV_FONT_DECLARE(font_puhui_16_1);
 LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(qweather_icons_36);
 
@@ -364,19 +364,19 @@ void BuildHeader(lv_obj_t *page) {
     s_wb.battery_pct_label = CreateLabel(page, 80, 17, 46, 24, &font_puhui_14_1,
                                          LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "---%");
 
-    s_wb.date_label = CreateLabel(page, 198, 4, 182, 24, &font_puhui_16_4,
+    s_wb.date_label = CreateLabel(page, 198, 4, 182, 24, &font_puhui_16_1,
                                   LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_CLIP,
                                   "----/--/-- / 星期-");
-    s_wb.summary_label = CreateLabel(page, 210, 29, 98, 20, &font_puhui_16_4,
+    s_wb.summary_label = CreateLabel(page, 210, 29, 98, 20, &font_puhui_16_1,
                                      LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "--°C --%");
-    s_wb.time_label = CreateLabel(page, 318, 29, 62, 20, &font_puhui_16_4,
+    s_wb.time_label = CreateLabel(page, 318, 29, 62, 20, &font_puhui_16_1,
                                   LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_CLIP, "--:--");
 
     CreateLine(page, 0, 52, 400, 2);
 }
 
 void BuildCurrentPanel(lv_obj_t *page) {
-    s_wb.city_label = CreateLabel(page, 20, 66, 135, 28, &font_puhui_16_4,
+    s_wb.city_label = CreateLabel(page, 20, 66, 135, 28, &font_puhui_16_1,
                                   LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "等待数据");
     s_wb.temp_label = CreateLabel(page, 20, 86, 88, 54, &alibaba_puhui_48,
                                   LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "--");
@@ -386,9 +386,9 @@ void BuildCurrentPanel(lv_obj_t *page) {
                                           LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_CLIP,
                                           "");
     lv_label_set_text(s_wb.current_icon_label, WeatherIconGlyph("999").c_str());
-    s_wb.current_text_label = CreateLabel(page, 62, 150, 92, 24, &font_puhui_16_4,
+    s_wb.current_text_label = CreateLabel(page, 62, 150, 92, 24, &font_puhui_16_1,
                                           LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "--");
-    s_wb.today_range_label = CreateLabel(page, 20, 179, 134, 22, &font_puhui_16_4,
+    s_wb.today_range_label = CreateLabel(page, 20, 179, 134, 22, &font_puhui_16_1,
                                          LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                          "今日 --/--°C");
 }
@@ -419,26 +419,26 @@ void BuildForecastCards(lv_obj_t *page) {
 void BuildDetailPanel(lv_obj_t *page) {
     CreateLine(page, 20, 196, 360, 2);
 
-    s_wb.air_label = CreateLabel(page, 20, 202, 110, 22, &font_puhui_16_4,
+    s_wb.air_label = CreateLabel(page, 20, 202, 110, 22, &font_puhui_16_1,
                                  LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "AQI --");
-    s_wb.humidity_label = CreateLabel(page, 148, 202, 86, 22, &font_puhui_16_4,
+    s_wb.humidity_label = CreateLabel(page, 148, 202, 86, 22, &font_puhui_16_1,
                                       LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                       "湿度 --%");
-    s_wb.wind_label = CreateLabel(page, 277, 202, 123, 22, &font_puhui_16_4,
+    s_wb.wind_label = CreateLabel(page, 277, 202, 123, 22, &font_puhui_16_1,
                                   LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP, "-- --级");
-    s_wb.sunrise_label = CreateLabel(page, 20, 224, 110, 22, &font_puhui_16_4,
+    s_wb.sunrise_label = CreateLabel(page, 20, 224, 110, 22, &font_puhui_16_1,
                                      LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                      "日出 --:--");
-    s_wb.sunset_label = CreateLabel(page, 148, 224, 98, 22, &font_puhui_16_4,
+    s_wb.sunset_label = CreateLabel(page, 148, 224, 98, 22, &font_puhui_16_1,
                                     LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                     "日落 --:--");
-    s_wb.sun_countdown_label = CreateLabel(page, 277, 224, 123, 22, &font_puhui_16_4,
+    s_wb.sun_countdown_label = CreateLabel(page, 277, 224, 123, 22, &font_puhui_16_1,
                                            LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                            "距日落 --:--");
-    s_wb.alert_label = CreateLabel(page, 20, 246, 360, 22, &font_puhui_16_4,
+    s_wb.alert_label = CreateLabel(page, 20, 246, 360, 22, &font_puhui_16_1,
                                    LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                    "预警 --");
-    s_wb.advice_label = CreateLabel(page, 20, 272, 360, 20, &font_puhui_16_4,
+    s_wb.advice_label = CreateLabel(page, 20, 272, 360, 20, &font_puhui_16_1,
                                     LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                     "等待更多天气数据");
 }

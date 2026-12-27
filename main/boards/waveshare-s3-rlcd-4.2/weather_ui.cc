@@ -10,7 +10,7 @@
 
 LV_FONT_DECLARE(alibaba_puhui_24);
 LV_FONT_DECLARE(alibaba_black_64);
-LV_FONT_DECLARE(font_puhui_16_4);
+LV_FONT_DECLARE(font_puhui_16_1);
 LV_FONT_DECLARE(font_puhui_14_1);
 
 // 状态图标（白底黑图）
@@ -41,7 +41,7 @@ void CustomLcdDisplay::SetupWeatherUI() {
 
     lv_obj_t *screen = weather_page_;
 
-    const lv_font_t *font_ai   = &font_puhui_16_4;
+    const lv_font_t *font_ai   = &font_puhui_16_1;
     const lv_font_t *font_sm   = &font_puhui_14_1;
 
     // ===== 顶栏（双行，高64px；左右成组、边缘对齐）=====

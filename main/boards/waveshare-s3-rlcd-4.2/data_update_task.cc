@@ -84,6 +84,7 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
     bool cached_charging = false, cached_discharging = false;
     bool battery_cached = false;
     uint32_t last_memos_version = 0xFFFFFFFFu;
+    uint32_t last_memos_todo_version = 0xFFFFFFFFu;
     
     // 等待一会让系统启动完成
     vTaskDelay(pdMS_TO_TICKS(3000));
@@ -250,9 +251,13 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
             if (memos_version != last_memos_version || minute_changed) {
                 last_memos_version = memos_version;
                 self->RefreshMemosDisplay();
-                // A successful refresh can add, update or remove automatic
-                // todos. SyncTodos bumps the version again after NVS changes,
-                // so the main todo view follows the same trigger.
+            }
+            // Only rebuild todo rows when synchronization actually changed
+            // them. A minute tick or a Memos page refresh must not restart a
+            // long horizontal marquee before it reaches the end.
+            const uint32_t todo_version = memos.getTodoVersion();
+            if (todo_version != last_memos_todo_version) {
+                last_memos_todo_version = todo_version;
                 self->RefreshMemoDisplay();
             }
         }

@@ -49,6 +49,7 @@ public:
     void requestRefreshIfDue();
     Snapshot getSnapshot() const;
     uint32_t getVersion() const;
+    uint32_t getTodoVersion() const;
     std::vector<Item> takeNewItems();
 
 private:
@@ -81,6 +82,7 @@ private:
     Snapshot snapshot_;
     std::vector<Item> pending_new_items_;
     SyncJob sync_job_;
+    uint32_t todo_version_ = 1;
     memos_tracker::Tracker tracker_;
     std::string base_url_;
     std::string token_;

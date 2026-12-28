@@ -49,6 +49,9 @@ constexpr int kMemoLineHeight = 18;    // font_puhui_14_1 行高
 constexpr int kMainTodoTopY = 88;
 constexpr int kMemoTextX = 44;         // 正文起始 X（复选框 + 优先级符号之后）
 constexpr int kMemoTextWidth = 344;    // 正文最大宽度
+// Long single-line todo text scrolls at a readable fixed pixel speed instead
+// of LVGL's default 10-second cap, which was much too fast for long notes.
+constexpr int kTodoMarqueeSpeedPxPerSec = 20;
 
 }  // namespace
 
@@ -314,7 +317,25 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
         }
         if (memo_row_text_[row_index]) {
             const lv_font_t *font = row.done ? &font_puhui_14_italic : &font_puhui_14_1;
+            const int letter_space = lv_obj_get_style_text_letter_space(
+                memo_row_text_[row_index], LV_PART_MAIN);
+            lv_point_t text_size = {};
+            lv_text_get_size(&text_size, row.text.c_str(), font, letter_space, 0,
+                             LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            uint32_t scroll_duration_ms = 0;
+            if (text_size.x > kMemoTextWidth) {
+                // Add a small gap so the wrapped-around text is also readable.
+                const uint64_t scroll_distance =
+                    static_cast<uint64_t>(text_size.x + 30);
+                scroll_duration_ms = static_cast<uint32_t>(
+                    scroll_distance * 1000U /
+                    static_cast<uint64_t>(kTodoMarqueeSpeedPxPerSec));
+            }
             lv_obj_set_style_text_font(memo_row_text_[row_index], font, 0);
+            if (scroll_duration_ms > 0) {
+                lv_obj_set_style_anim_duration(
+                    memo_row_text_[row_index], scroll_duration_ms, 0);
+            }
             lv_label_set_text(memo_row_text_[row_index], row.text.c_str());
             lv_obj_set_y(memo_row_text_[row_index], y);
             lv_obj_remove_flag(memo_row_text_[row_index], LV_OBJ_FLAG_HIDDEN);
@@ -322,6 +343,11 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
             if (memo_row_text_shadow_[row_index]) {
                 if (row.repeating) {
                     lv_obj_set_style_text_font(memo_row_text_shadow_[row_index], font, 0);
+                    if (scroll_duration_ms > 0) {
+                        lv_obj_set_style_anim_duration(
+                            memo_row_text_shadow_[row_index],
+                            scroll_duration_ms, 0);
+                    }
                     lv_label_set_text(memo_row_text_shadow_[row_index], row.text.c_str());
                     lv_obj_set_y(memo_row_text_shadow_[row_index], y);
                     lv_obj_remove_flag(memo_row_text_shadow_[row_index], LV_OBJ_FLAG_HIDDEN);
@@ -332,11 +358,6 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
 
             if (memo_row_strike_[row_index]) {
                 if (row.done) {
-                    int letter_space = lv_obj_get_style_text_letter_space(
-                        memo_row_text_[row_index], LV_PART_MAIN);
-                    lv_point_t text_size = {};
-                    lv_text_get_size(&text_size, row.text.c_str(), font, letter_space, 0,
-                                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
                     int width = text_size.x + 3;
                     if (width < 4) width = 4;
                     if (width > kMemoTextWidth) width = kMemoTextWidth;

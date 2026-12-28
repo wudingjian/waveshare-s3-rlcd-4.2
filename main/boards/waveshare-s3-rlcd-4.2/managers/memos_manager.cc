@@ -217,6 +217,11 @@ uint32_t MemosManager::getVersion() const {
     return snapshot_.version;
 }
 
+uint32_t MemosManager::getTodoVersion() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return todo_version_;
+}
+
 MemosManager::Snapshot MemosManager::getSnapshot() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return snapshot_;
@@ -609,6 +614,7 @@ void MemosManager::SyncTodos() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         snapshot_.version++;
+        ++todo_version_;
     }
     ESP_LOGI(kTag, "Memos 自动待办已同步: 新增 %d，更新 %d，删除 %d",
              result.added, result.updated, result.removed);

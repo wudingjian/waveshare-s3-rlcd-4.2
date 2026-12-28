@@ -65,6 +65,15 @@ int main() {
                    clipped.compare(clipped.size() - 3, 3,
                                    "\xE2\x80\xA6") == 0,
                "over-limit text ends with an ellipsis at the storage bound");
+        Expect(memos_todo::IsTruncatedAutoContent(clipped),
+               "the storage-bound ellipsis marks truncated automatic content");
+        std::string cjk;
+        for (int i = 0; i < 500; ++i) cjk += "\xE6\xB1\x89";
+        const std::string clipped_cjk = memos_todo::CompactTodoText(cjk);
+        Expect(memos_todo::IsTruncatedAutoContent(clipped_cjk),
+               "truncated CJK content is still detected near the byte bound");
+        Expect(!memos_todo::IsTruncatedAutoContent("short\xE2\x80\xA6"),
+               "an ordinary ellipsis does not stop scrolling");
     }
     {
         const SourceMemo source =

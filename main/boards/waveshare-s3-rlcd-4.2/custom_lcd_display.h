@@ -58,6 +58,7 @@ private:
     lv_obj_t *memo_row_text_[10] = {};
     lv_obj_t *memo_row_text_shadow_[10] = {};  // 重复项的第二遍文字，用于仿粗体
     lv_obj_t *memo_row_strike_[10] = {};
+    bool memo_row_scroll_[10] = {};  // 只在主界面且未完成、未被截断时滚动
 
     // ===== 远端 Memos 只读页 =====
     static constexpr int kMemosCardCount = 3;

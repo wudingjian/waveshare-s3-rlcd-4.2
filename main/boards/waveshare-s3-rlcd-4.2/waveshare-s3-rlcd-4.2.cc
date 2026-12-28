@@ -29,6 +29,7 @@ LV_FONT_DECLARE(font_puhui_16_1);
 #include "managers/memo_utils.h"
 #include "managers/memo_storage.h"
 #include "managers/memos_todo_store.h"
+#include "managers/memos_manager.h"
 #include "managers/provisioning_config.h"
 
 #define TAG "waveshare_rlcd_4_2"
@@ -116,6 +117,10 @@ private:
         user_button_.OnDoubleClick([this]() {
             if (display_) display_->NotifyUserActivity();  // 记录用户活动
             // 双击：刷新所有数据（天气、传感器、时间）
+            if (display_ && display_->IsMemosMode()) {
+                MemosManager::getInstance().requestRefreshNow();
+                ESP_LOGI(TAG, "USER 按钮双击：强制刷新 Memos");
+            }
             RefreshAllData();
         });
 

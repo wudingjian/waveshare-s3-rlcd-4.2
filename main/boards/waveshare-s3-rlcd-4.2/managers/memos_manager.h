@@ -51,6 +51,7 @@ public:
 
     void start();
     void requestRefreshIfDue();
+    void requestRefreshNow();
     Snapshot getSnapshot() const;
     uint32_t getVersion() const;
     uint32_t getTodoVersion() const;

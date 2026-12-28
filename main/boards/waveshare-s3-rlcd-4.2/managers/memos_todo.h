@@ -190,6 +190,14 @@ inline std::string CompactTodoText(
     return truncated;
 }
 
+inline bool IsTruncatedAutoContent(const std::string& content) {
+    if (content.size() < 3) return false;
+    // UTF-8 boundary backing and trimming a trailing space can make the
+    // truncated result a few bytes shorter than the nominal limit.
+    return content.size() >= kMaxContentBytes - 4 &&
+           content.compare(content.size() - 3, 3, "\xE2\x80\xA6") == 0;
+}
+
 inline bool IsSourceFromToday(const SourceMemo& source, std::time_t now_epoch) {
     if (!source.has_created_time) return false;
     std::string source_date;

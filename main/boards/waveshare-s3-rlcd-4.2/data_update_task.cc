@@ -104,6 +104,20 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
 
     // 跨日时刷新待办（RefreshMemoDisplayInternal 会清理昨日完成的待办）
     int last_memo_cleanup_day = -1;
+    {
+        // The display constructor already loaded/cleaned the todo list, and
+        // the manager versions describe that initial state. Seeding these
+        // guards avoids a second refresh about three seconds after boot,
+        // which would restart a long todo marquee from the beginning.
+        time_t now = time(nullptr);
+        struct tm startup = {};
+        localtime_r(&now, &startup);
+        last_memo_cleanup_day =
+            (startup.tm_year + 1900) * 1000 + startup.tm_yday;
+        last_memos_version = MemosManager::getInstance().getVersion();
+        last_memos_todo_version =
+            MemosManager::getInstance().getTodoVersion();
+    }
 
     while (1) {
         auto& app = Application::GetInstance();

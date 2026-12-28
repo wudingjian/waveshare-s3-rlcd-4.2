@@ -163,6 +163,7 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
 
     auto hide_rows = [this]() {
         for (int i = 0; i < kMainTodoMaxLines; ++i) {
+            memo_row_scroll_[i] = false;
             if (memo_row_box_[i]) {
                 lv_obj_add_flag(memo_row_box_[i], LV_OBJ_FLAG_HIDDEN);
             }
@@ -257,6 +258,7 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
         int priority = 0;
         bool repeating = false;
         bool done = false;
+        bool scroll = false;
     };
     std::vector<MemoRow> active_rows;
     std::vector<MemoRow> completed_rows;
@@ -270,6 +272,11 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
         row.priority = memo::GetInt(item, "p", 0);
         row.repeating = memo::IsRepeating(item);
         row.done = memo::IsDone(item);
+        const std::string stored_content = memo::GetString(item, "c");
+        const bool automatic = !memo::GetString(item, "memos_id").empty();
+        const bool truncated =
+            automatic && memos_todo::IsTruncatedAutoContent(stored_content);
+        row.scroll = !row.done && !truncated;
         if (row.done) {
             completed_rows.push_back(std::move(row));
         } else {
@@ -326,6 +333,11 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
             }
         }
         if (memo_row_text_[row_index]) {
+            memo_row_scroll_[row_index] = row.scroll;
+            const lv_label_long_mode_t row_mode =
+                (display_mode_ == MODE_WEATHER && row.scroll)
+                    ? LV_LABEL_LONG_SCROLL_CIRCULAR
+                    : LV_LABEL_LONG_CLIP;
             const lv_font_t *font = row.done ? &font_puhui_14_italic : &font_puhui_14_1;
             const int letter_space = lv_obj_get_style_text_letter_space(
                 memo_row_text_[row_index], LV_PART_MAIN);
@@ -333,7 +345,7 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
             lv_text_get_size(&text_size, row.text.c_str(), font, letter_space, 0,
                              LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             uint32_t scroll_duration_ms = 0;
-            if (text_size.x > kMemoTextWidth) {
+            if (row.scroll && text_size.x > kMemoTextWidth) {
                 // Add a small gap so the wrapped-around text is also readable.
                 const uint64_t scroll_distance =
                     static_cast<uint64_t>(text_size.x + 30);
@@ -342,6 +354,7 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
                     static_cast<uint64_t>(kTodoMarqueeSpeedPxPerSec));
             }
             lv_obj_set_style_text_font(memo_row_text_[row_index], font, 0);
+            lv_label_set_long_mode(memo_row_text_[row_index], row_mode);
             if (scroll_duration_ms > 0) {
                 lv_obj_set_style_anim_duration(
                     memo_row_text_[row_index], scroll_duration_ms, 0);
@@ -353,6 +366,8 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
             if (memo_row_text_shadow_[row_index]) {
                 if (row.repeating) {
                     lv_obj_set_style_text_font(memo_row_text_shadow_[row_index], font, 0);
+                    lv_label_set_long_mode(memo_row_text_shadow_[row_index],
+                                           row_mode);
                     if (scroll_duration_ms > 0) {
                         lv_obj_set_style_anim_duration(
                             memo_row_text_shadow_[row_index],
@@ -362,6 +377,9 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
                     lv_obj_set_y(memo_row_text_shadow_[row_index], y);
                     lv_obj_remove_flag(memo_row_text_shadow_[row_index], LV_OBJ_FLAG_HIDDEN);
                 } else {
+                    lv_label_set_long_mode(memo_row_text_shadow_[row_index],
+                                           LV_LABEL_LONG_CLIP);
+                    lv_label_set_text(memo_row_text_shadow_[row_index], "");
                     lv_obj_add_flag(memo_row_text_shadow_[row_index], LV_OBJ_FLAG_HIDDEN);
                 }
             }
@@ -578,12 +596,13 @@ void CustomLcdDisplay::ApplyDisplayMode() {
 
     // A scrolling label invalidates its area on every LVGL tick. RLCD refresh
     // sends the full screen over SPI, so keep the marquee active only while
-    // the main screen is actually visible; other pages stop it completely.
-    const lv_label_long_mode_t todo_marquee_mode =
-        display_mode_ == MODE_WEATHER
-            ? LV_LABEL_LONG_SCROLL_CIRCULAR
-            : LV_LABEL_LONG_CLIP;
+    // the main screen is actually visible, and only for unfinished items that
+    // were not truncated at the storage limit.
     for (int i = 0; i < kMemoCapacity; ++i) {
+        const bool scroll = display_mode_ == MODE_WEATHER &&
+                            memo_row_scroll_[i];
+        const lv_label_long_mode_t todo_marquee_mode =
+            scroll ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_CLIP;
         if (memo_row_text_[i]) {
             lv_label_set_long_mode(memo_row_text_[i], todo_marquee_mode);
         }

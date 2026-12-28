@@ -290,6 +290,22 @@ void MemosManager::requestRefreshIfDue() {
     if (notify) xTaskNotifyGive(handle);
 }
 
+void MemosManager::requestRefreshNow() {
+    TaskHandle_t handle = task_handle_.load();
+    if (!handle) return;
+
+    bool notify = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (snapshot_.state == State::NOT_CONFIGURED) return;
+        if (snapshot_.state == State::LOADING && snapshot_.last_attempt > 0) {
+            return;
+        }
+        notify = true;
+    }
+    if (notify) xTaskNotifyGive(handle);
+}
+
 void MemosManager::AutoRefreshTask(void* arg) {
     auto* self = static_cast<MemosManager*>(arg);
     uint32_t wait_ms = kInitialFetchDelayMs;

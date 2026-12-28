@@ -11,6 +11,8 @@ These tests run without ESP-IDF and need a C++17 host compiler only:
   fractional seconds, numeric timezone offsets, and invalid dates.
 - `memos_clock_test.cpp` verifies Memos display times are always converted to
   Beijing time (UTC+8), including a UTC-to-next-day rollover.
+- `memos_visibility_test.cpp` verifies PUBLIC and VISIBILITY_PUBLIC are filtered
+  while PRIVATE and PROTECTED remain eligible for display.
 - `memos_tracker_test.cpp` covers new-entry detection: silent first baseline,
   no alerts for unchanged/edited/re-entering old entries, and single alerts for
   newly created entries (including same-second and initially empty cases).
@@ -41,6 +43,12 @@ g++ -std=c++17 -Wall -Wextra -Werror \
   tests/host/memos_clock_test.cpp \
   -o /tmp/memos_clock_test
 /tmp/memos_clock_test
+
+g++ -std=c++17 -Wall -Wextra -Werror \
+  -I main/boards/waveshare-s3-rlcd-4.2/managers \
+  tests/host/memos_visibility_test.cpp \
+  -o /tmp/memos_visibility_test
+/tmp/memos_visibility_test
 
 g++ -std=c++17 -Wall -Wextra -Werror \
   -I main/boards/waveshare-s3-rlcd-4.2/managers \

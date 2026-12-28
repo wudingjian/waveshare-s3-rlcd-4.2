@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "memos_text.h"
 #include "memos_time.h"
+#include "memos_visibility.h"
 #include "wifi_manager.h"
 #include "../secret_config.h"
 #include "provisioning_config.h"
@@ -305,6 +306,12 @@ void MemosManager::fetch() {
     for (int i = 0; i < count && static_cast<int>(items.size()) < fetch_limit_; ++i) {
         cJSON* memo = cJSON_GetArrayItem(memos, i);
         if (!memo || !cJSON_IsObject(memo)) continue;
+        cJSON* visibility =
+            cJSON_GetObjectItemCaseSensitive(memo, "visibility");
+        if (cJSON_IsString(visibility) && visibility->valuestring &&
+            memos_visibility::IsPublicVisibility(visibility->valuestring)) {
+            continue;
+        }
         cJSON* content = cJSON_GetObjectItemCaseSensitive(memo, "content");
         if (!cJSON_IsString(content) || !content->valuestring) continue;
 

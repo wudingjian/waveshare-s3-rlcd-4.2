@@ -4,9 +4,10 @@
 // 顶部状态栏（设备温湿度、日期、时间、WiFi/电量）+ 分隔线
 // 左侧当前天气与今日温度范围
 // 右侧 6 日预报（星期/日期、天气图标、天气文字、最低/最高温）
-// 下方 AQI、湿度、风力、日出日落、预警和出行建议
+// 下方 AQI、湿度、风力、日出日落、预警、出行建议和穿衣建议
 
 #include "custom_lcd_display.h"
+#include "managers/weather_advice.h"
 
 #include <esp_log.h>
 
@@ -76,6 +77,7 @@ struct WeatherBoardWidgets {
     lv_obj_t *sun_countdown_label = nullptr;
     lv_obj_t *alert_label = nullptr;
     lv_obj_t *advice_label = nullptr;
+    lv_obj_t *clothing_label = nullptr;
 };
 
 WeatherBoardWidgets s_wb;
@@ -296,7 +298,7 @@ std::string BuildAdvice(const WeatherForecastDay &today) {
         text.find("尘") != std::string::npos) {
         return "空气有霾或沙尘，减少户外停留。";
     }
-    const int wind_scale = atoi(today.wind_scale.c_str());
+    const int wind_scale = weather_advice::MaxWindScale(today.wind_scale);
     if (wind_scale >= 6) return "风力较大，注意高空坠物。";
 
     const int temp_max = atoi(today.temp_max.c_str());
@@ -435,12 +437,15 @@ void BuildDetailPanel(lv_obj_t *page) {
     s_wb.sun_countdown_label = CreateLabel(page, 277, 224, 123, 22, &font_puhui_16_1,
                                            LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                            "距日落 --:--");
-    s_wb.alert_label = CreateLabel(page, 20, 246, 360, 22, &font_puhui_16_1,
+    s_wb.alert_label = CreateLabel(page, 20, 246, 360, 18, &font_puhui_14_1,
                                    LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                    "预警 --");
-    s_wb.advice_label = CreateLabel(page, 20, 272, 360, 20, &font_puhui_16_1,
+    s_wb.advice_label = CreateLabel(page, 20, 264, 360, 18, &font_puhui_14_1,
                                     LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
                                     "等待更多天气数据");
+    s_wb.clothing_label = CreateLabel(page, 20, 282, 360, 18, &font_puhui_14_1,
+                                      LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_CLIP,
+                                      "穿衣 等待天气数据");
 }
 
 }  // namespace
@@ -601,6 +606,26 @@ void CustomLcdDisplay::RefreshWeatherBoardInternal() {
             advice = BuildAdvice(*today);
         }
         SetLabelText(s_wb.advice_label, advice.c_str());
+
+        const std::string clothing_low_text = FirstNonEmpty(
+            today ? today->temp_min : std::string(), board.temp_min);
+        const std::string clothing_high_text = FirstNonEmpty(
+            today ? today->temp_max : std::string(), board.temp_max);
+        int clothing_low = 0;
+        int clothing_high = 0;
+        weather_advice::ClothingInput clothing_input;
+        clothing_input.has_temperature_range =
+            weather_advice::ParseTemperature(clothing_low_text, &clothing_low) &&
+            weather_advice::ParseTemperature(clothing_high_text, &clothing_high);
+        clothing_input.temp_min = clothing_low;
+        clothing_input.temp_max = clothing_high;
+        clothing_input.wind_scale = weather_advice::MaxWindScale(wind_scale);
+        clothing_input.weather_text =
+            FirstNonEmpty(today ? today->text : std::string(), weather.text);
+        const std::string clothing = weather_advice::ClothingAdvice(clothing_input);
+        const std::string clothing_line =
+            clothing.empty() ? "穿衣 等待天气数据" : "穿衣 " + clothing;
+        SetLabelText(s_wb.clothing_label, clothing_line.c_str());
     }
 
     s_cache.data_version = data_version;

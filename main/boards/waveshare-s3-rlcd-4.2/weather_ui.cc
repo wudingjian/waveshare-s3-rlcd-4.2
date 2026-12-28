@@ -234,7 +234,9 @@ void CustomLcdDisplay::SetupWeatherUI() {
         lv_obj_set_pos(memo_row_text_[i], 44, 88);
         lv_obj_set_width(memo_row_text_[i], 344);
         lv_obj_set_height(memo_row_text_[i], 18);
-        lv_label_set_long_mode(memo_row_text_[i], LV_LABEL_LONG_CLIP);
+        // Todo rows stay one line. Text that does not fit scrolls inside
+        // the fixed-width label instead of being clipped.
+        lv_label_set_long_mode(memo_row_text_[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_label_set_text(memo_row_text_[i], "");
         lv_obj_add_flag(memo_row_text_[i], LV_OBJ_FLAG_HIDDEN);
 
@@ -246,7 +248,7 @@ void CustomLcdDisplay::SetupWeatherUI() {
         lv_obj_set_pos(memo_row_text_shadow_[i], 45, 88);
         lv_obj_set_width(memo_row_text_shadow_[i], 344);
         lv_obj_set_height(memo_row_text_shadow_[i], 18);
-        lv_label_set_long_mode(memo_row_text_shadow_[i], LV_LABEL_LONG_CLIP);
+        lv_label_set_long_mode(memo_row_text_shadow_[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_label_set_text(memo_row_text_shadow_[i], "");
         lv_obj_add_flag(memo_row_text_shadow_[i], LV_OBJ_FLAG_HIDDEN);
 

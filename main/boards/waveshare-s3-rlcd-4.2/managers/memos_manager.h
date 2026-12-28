@@ -58,10 +58,29 @@ private:
 
     static void AutoRefreshTask(void* arg);
     void fetch();
+    void SyncTodos();
+
+    struct MemoLookup {
+        enum class Result { FOUND, MISSING, UNKNOWN };
+        Result result = Result::UNKNOWN;
+        Item item;
+        bool eligible = false;
+    };
+
+    struct SyncJob {
+        bool pending = false;
+        std::vector<Item> items;
+        std::vector<std::string> raw_ids;
+        bool raw_list_empty = false;
+        std::time_t now_epoch = 0;
+    };
+
+    MemoLookup LookupMemo(const std::string& id) const;
 
     mutable std::mutex mutex_;
     Snapshot snapshot_;
     std::vector<Item> pending_new_items_;
+    SyncJob sync_job_;
     memos_tracker::Tracker tracker_;
     std::string base_url_;
     std::string token_;

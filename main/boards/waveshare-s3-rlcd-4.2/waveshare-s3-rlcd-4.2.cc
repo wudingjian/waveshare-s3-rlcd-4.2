@@ -27,6 +27,8 @@ LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(font_puhui_16_1);
 #include "managers/weather_manager.h"
 #include "managers/memo_utils.h"
+#include "managers/memo_storage.h"
+#include "managers/memos_todo_store.h"
 #include "managers/provisioning_config.h"
 
 #define TAG "waveshare_rlcd_4_2"
@@ -595,11 +597,7 @@ private:
                 int count = 0;
                 {
                     std::lock_guard<std::recursive_mutex> memo_lock(memo::Mutex());
-                    std::string json_str;
-                    {
-                        Settings settings("memo", false);
-                        json_str = settings.GetString("items", "[]");
-                    }
+                    std::string json_str = memo::LoadItemsJson();
                     cJSON *arr = cJSON_Parse(json_str.c_str());
                     if (!arr) arr = cJSON_CreateArray();
                     if (!arr) return std::string("备忘存储初始化失败");
@@ -623,11 +621,11 @@ private:
 
                     char *new_json = cJSON_PrintUnformatted(arr);
                     if (new_json) {
-                        Settings settings("memo", true);
-                        settings.SetString("items", new_json);
-                        count = cJSON_GetArraySize(arr);
+                        if (memo::SaveItemsJson(new_json)) {
+                            count = cJSON_GetArraySize(arr);
+                            added = true;
+                        }
                         cJSON_free(new_json);
-                        added = true;
                     }
                     cJSON_Delete(arr);
                 }
@@ -709,11 +707,7 @@ private:
                 bool edited = false;
                 {
                     std::lock_guard<std::recursive_mutex> memo_lock(memo::Mutex());
-                    std::string json_str;
-                    {
-                        Settings settings("memo", false);
-                        json_str = settings.GetString("items", "[]");
-                    }
+                    std::string json_str = memo::LoadItemsJson();
                     cJSON *arr = cJSON_Parse(json_str.c_str());
                     if (!arr || !cJSON_IsArray(arr)) {
                         if (arr) cJSON_Delete(arr);
@@ -782,10 +776,8 @@ private:
 
                     char *new_json = cJSON_PrintUnformatted(arr);
                     if (new_json) {
-                        Settings settings("memo", true);
-                        settings.SetString("items", new_json);
+                        edited = memo::SaveItemsJson(new_json);
                         cJSON_free(new_json);
-                        edited = true;
                     }
                     cJSON_Delete(arr);
                 }
@@ -805,8 +797,7 @@ private:
             PropertyList(),
             [](const PropertyList&) -> ReturnValue {
                 std::lock_guard<std::recursive_mutex> memo_lock(memo::Mutex());
-                Settings settings("memo", false);
-                std::string json_str = settings.GetString("items", "[]");
+                std::string json_str = memo::LoadItemsJson();
 
                 cJSON *arr = cJSON_Parse(json_str.c_str());
                 if (!arr || cJSON_GetArraySize(arr) == 0) {
@@ -850,11 +841,7 @@ private:
                 bool repeating = false;
                 {
                     std::lock_guard<std::recursive_mutex> memo_lock(memo::Mutex());
-                    std::string json_str;
-                    {
-                        Settings settings("memo", false);
-                        json_str = settings.GetString("items", "[]");
-                    }
+                    std::string json_str = memo::LoadItemsJson();
 
                     cJSON *arr = cJSON_Parse(json_str.c_str());
                     if (!arr || !cJSON_IsArray(arr)) {
@@ -894,10 +881,8 @@ private:
 
                     char *new_json = cJSON_PrintUnformatted(arr);
                     if (new_json) {
-                        Settings settings("memo", true);
-                        settings.SetString("items", new_json);
+                        changed = memo::SaveItemsJson(new_json);
                         cJSON_free(new_json);
-                        changed = true;
                     }
                     cJSON_Delete(arr);
                 }
@@ -918,13 +903,25 @@ private:
             "Use when user says: '清空备忘', '全部删掉', 'clear all memos'",
             PropertyList(),
             [this](const PropertyList&) -> ReturnValue {
+                int suppressed = 0;
+                bool cleared = false;
                 {
                     std::lock_guard<std::recursive_mutex> memo_lock(memo::Mutex());
-                    Settings settings("memo", true);
-                    settings.EraseKey("items");
+                    // Remember which automatic todos were explicitly cleared,
+                    // so the still-existing Memos source does not recreate
+                    // them on the next successful refresh.
+                    suppressed = memos_todo_store::RememberClearedAutoItems();
+                    cleared = memo::EraseItems();
                 }
                 if (display_) display_->RefreshMemoDisplay();
-                ESP_LOGI(TAG, "所有备忘已清除");
+                if (!cleared) {
+                    ESP_LOGE(TAG, "清除备忘失败：NVS 写入失败");
+                    return std::string("清除备忘失败，请稍后重试");
+                }
+                ESP_LOGI(TAG, "所有备忘已清除（其中 Memos 自动项 %d 条）", suppressed);
+                if (suppressed > 0) {
+                    return std::string("所有备忘已清除；Memos 中仍存在的自动待办不会再次添加");
+                }
                 return std::string("所有备忘已清除");
             });
     }

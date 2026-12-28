@@ -32,6 +32,7 @@
 #include "managers/pomodoro_manager.h"
 #include "managers/memos_manager.h"
 #include "managers/memo_utils.h"
+#include "managers/memo_storage.h"
 #include "managers/provisioning_config.h"
 #include "secret_config.h"
 #include "config.h"
@@ -249,6 +250,10 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
             if (memos_version != last_memos_version || minute_changed) {
                 last_memos_version = memos_version;
                 self->RefreshMemosDisplay();
+                // A successful refresh can add, update or remove automatic
+                // todos. SyncTodos bumps the version again after NVS changes,
+                // so the main todo view follows the same trigger.
+                self->RefreshMemoDisplay();
             }
         }
 
@@ -288,8 +293,7 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
 
                 {
                     std::lock_guard<std::recursive_mutex> memo_lock(memo::Mutex());
-                    Settings memo_rd("memo", false);
-                    std::string memo_json = memo_rd.GetString("items", "");
+                    std::string memo_json = memo::LoadItemsJson();
                     if (!memo_json.empty()) {
                         cJSON *memo_arr = cJSON_Parse(memo_json.c_str());
                         if (memo_arr && cJSON_IsArray(memo_arr)) {
@@ -311,8 +315,11 @@ void CustomLcdDisplay::DataUpdateTask(void *arg) {
                             if (memo_changed) {
                                 char *new_json = cJSON_PrintUnformatted(memo_arr);
                                 if (new_json) {
-                                    Settings memo_wr("memo", true);
-                                    memo_wr.SetString("items", new_json);
+                                    if (!memo::SaveItemsJson(new_json)) {
+                                        ESP_LOGE(TAG, "备忘提醒状态保存失败：NVS 写入失败");
+                                        due.clear();
+                                        memo_changed = false;
+                                    }
                                     cJSON_free(new_json);
                                 } else {
                                     ESP_LOGE(TAG, "备忘提醒状态保存失败：JSON 输出为空");

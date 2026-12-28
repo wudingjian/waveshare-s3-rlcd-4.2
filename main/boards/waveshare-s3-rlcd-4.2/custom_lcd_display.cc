@@ -33,6 +33,7 @@
 #include "application.h"
 #include "lvgl_theme.h"
 #include "managers/memo_utils.h"
+#include "managers/memo_storage.h"
 #include "managers/memos_manager.h"
 
 LV_FONT_DECLARE(font_puhui_14_1);
@@ -191,8 +192,7 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
     };
 
     // 从 NVS 读取 JSON 数组
-    Settings settings("memo", false);
-    std::string json_str = settings.GetString("items", "");
+    std::string json_str = memo::LoadItemsJson();
 
     if (json_str.empty()) {
         show_empty();
@@ -225,11 +225,10 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
     }
     if (changed) {
         char *new_json = cJSON_PrintUnformatted(arr);
-        {
-            Settings writer("memo", true);
-            writer.SetString("items", new_json);
+        if (!new_json || !memo::SaveItemsJson(new_json)) {
+            ESP_LOGE(TAG, "保存跨日待办清理结果失败");
         }
-        cJSON_free(new_json);
+        if (new_json) cJSON_free(new_json);
         ESP_LOGI(TAG, "已处理昨日完成的待办（一次性项删除，重复项恢复）");
     }
 

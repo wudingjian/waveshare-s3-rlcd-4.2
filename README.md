@@ -4,7 +4,6 @@
 
 - 参考视频演示：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 
-![主界面](screenshots/z1a4kx-0.webp)![独立天气看板](screenshots/z1m952-0.webp)![番茄钟页](screenshots/z1pjur-0.webp)
 
 ## 功能
 
@@ -33,7 +32,7 @@
 - 支持自然语言日期（今天/明天/后天/下周五/2月15日/3天后等）以及 `daily`、`weekly`、`workday` 重复规则。
 - 可通过 AI 语音新增、查看、编辑、标记完成、清空备忘；数据保存在 NVS。
 - 到点提醒时只显示屏幕信息并播放提示音。
-
+![主界面](screenshots/z1a4kx-0.webp)
 ### 远端 Memos 备忘录
 
 - 后台通过 Memos API 的 `GET /api/memos` 只读获取最近 5 条，按创建时间倒序；其中 `visibility` 为 `PUBLIC`（或 `VISIBILITY_PUBLIC`）的公开条目会在进入缓存前过滤。页面最多显示过滤后的最近 3 条非公开信息，`PRIVATE`、`PROTECTED` 等非公开条目仍可显示。
@@ -46,7 +45,7 @@
 - 地址和 Personal Access Token 在 `192.168.4.1` 主配网表单中设置，只保存在设备 NVS 中；未配置时页面显示未配置提示，认证失败、网络错误、空列表都有对应提示。
 - 页面只读，不会写入、编辑或删除 Memos 中的数据。
 - Memos 地址必须是 HTTPS 地址。更改地址时必须同时输入新的 Token，不能沿用已保存的 Token。
-
+![备忘录](screenshots/h9svz9-0.webp)
 ### 天气站
 
 - 使用和风天气 API；首次使用时在 `192.168.4.1` 主配网表单填写 API Key 和 Host，凭证只保存在设备 NVS 中。
@@ -55,7 +54,7 @@
 - 固定城市无法解析时本次更新失败并保留旧数据，不回退 IP 定位。
 - 主界面显示城市、天气和温度；独立天气看板显示完整预报和环境信息。
 - AI 可通过 `self.weather.update`、`self.weather.set_city` 更新或固定天气城市。
-
+![独立天气看板](screenshots/z1m952-0.webp)
 ### AI 助手与 MCP 工具
 
 - 使用小智 AI 进行语音对话，需要联网并完成小智平台要求的设备激活。
@@ -69,7 +68,7 @@
 - 白噪音 MP3 文件放在 SD 卡 `/sdcard/white-noise/` 目录下。
 - 长按 USER 键可在底部单行栏循环显示系统信息：CPU 频率、运行时间、SRAM/PSRAM 使用情况、电池和 WiFi 状态。
 - 支持 BluFi/热点配网、NTP 时间同步、RTC 断电保时和电池电量检测。和风天气与 Memos 凭证仅能通过热点配网页设置。
-
+![番茄钟页](screenshots/z1pjur-0.webp)
 ### 按键
 
 | 按钮 | 操作 | 功能 |
@@ -147,7 +146,7 @@ docker run --rm -it \
 固件输出：
 
 ```text
-releases/v2.2.2_waveshare-s3-rlcd-4.2.zip
+releases/v2.2.3_waveshare-s3-rlcd-4.2.zip
 build/merged-binary.bin
 ```
 

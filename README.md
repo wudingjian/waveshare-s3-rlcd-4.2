@@ -4,7 +4,7 @@
 
 - 参考视频演示：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 
-
+![主界面](screenshots/z1a4kx-0.webp)
 ## 功能
 
 ### 显示与页面
@@ -19,6 +19,7 @@
 - **番茄钟页**：专注/休息倒计时、进度条、AI 状态卡和白噪音控制。
 - 启动、连接、聆听、扫描 WiFi、进入配网模式等状态和通知统一显示在最下方单行栏，不再出现在左上角。
 - 1-bit RLCD 不支持彩色 emoji，界面使用单色等价符号和专用图标字体。
+![主界面：编号 Memos 已自动拆分为待办](screenshots/nacrsb-0.webp)
 
 ### 待办事项与备忘录
 
@@ -33,7 +34,7 @@
 - 支持自然语言日期（今天/明天/后天/下周五/2月15日/3天后等）以及 `daily`、`weekly`、`workday` 重复规则。
 - 可通过 AI 语音新增、查看、编辑、标记完成、清空备忘；数据保存在 NVS。
 - 到点提醒时只显示屏幕信息并播放提示音。
-![主界面](screenshots/z1a4kx-0.webp)
+![主界面：编号待办中的 19:00 时间要求](screenshots/nalyzk-0.webp)
 ### 远端 Memos 备忘录
 
 - 后台通过 Memos API 的 `GET /api/memos` 只读获取最近 5 条，按创建时间倒序；其中 `visibility` 为 `PUBLIC`（或 `VISIBILITY_PUBLIC`）的公开条目会在进入缓存前过滤。页面最多显示过滤后的最近 3 条非公开信息，`PRIVATE`、`PROTECTED` 等非公开条目仍可显示。

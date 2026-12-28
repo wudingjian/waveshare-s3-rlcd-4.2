@@ -60,10 +60,13 @@ private:
     lv_obj_t *memo_row_strike_[10] = {};
 
     // ===== 远端 Memos 只读页 =====
+    static constexpr int kMemosCardCount = 3;
     lv_obj_t *memos_title_label_ = nullptr;
     lv_obj_t *memos_status_label_ = nullptr;
     lv_obj_t *memos_content_ = nullptr;
-    lv_obj_t *memos_content_label_ = nullptr;
+    lv_obj_t *memos_empty_label_ = nullptr;
+    lv_obj_t *memos_card_[kMemosCardCount] = {};
+    lv_obj_t *memos_card_label_[kMemosCardCount] = {};
     lv_obj_t *memos_content_spacer_ = nullptr;
     std::string memos_status_base_;
     uint32_t memos_page_height_ = 0;

@@ -2,18 +2,19 @@
 //
 // 页面内容来自 MemosManager 的内存缓存，仅显示清理后的纯文本。
 // 网络访问和认证都在 MemosManager 中完成，这里只负责 LVGL 展示。
-// 最新一条优先完整显示；一屏放不下时按屏幕行高分页，剩余空间依次显示
-// 后续条目。分页以整页高度滚动并补齐底部空白，避免相邻页重复文字。
+// 最多显示最近 3 条；每条放在独立的虚线框内，框间保留一个空行。最新一条
+// 优先完整显示，一屏放不下时按屏幕行高分页并补齐底部空白，避免重复文字。
+// 所有时间固定按北京时间（UTC+8）展示，不依赖设备当前时区设置。
 
 #include "custom_lcd_display.h"
 #include "managers/memos_manager.h"
+#include "managers/memos_clock.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <string>
-#include <vector>
 
 LV_FONT_DECLARE(font_puhui_16_1);
 LV_FONT_DECLARE(font_puhui_14_1);
@@ -24,41 +25,64 @@ constexpr int kMemosContentTop = 56;
 constexpr int kMemosContentBottomMargin = 8;
 constexpr int kMemosSideMargin = 12;
 constexpr int kMemosContentWidth = 400 - kMemosSideMargin * 2;
+constexpr int kMemosCardPadding = 6;
+constexpr int kMemosCardLabelWidth =
+    kMemosContentWidth - kMemosCardPadding * 2;
+constexpr int kMemosVisibleCount = 3;
 
 void SetBlackStyle(lv_obj_t* obj, const lv_font_t* font) {
     lv_obj_set_style_text_font(obj, font, 0);
     lv_obj_set_style_text_color(obj, lv_color_black(), 0);
 }
 
-std::string FormatPublishedTime(const MemosManager::Item& item) {
-    if (!item.has_created_time) return "发布时间未知";
+// Draw a 1-pixel dashed outline inside the card rectangle. The drawn lines
+// are decorative and do not interfere with the label's wrapped text.
+void DrawDashedMemoFrame(lv_event_t* event) {
+    lv_obj_t* card = lv_event_get_target_obj(event);
+    lv_layer_t* layer = lv_event_get_layer(event);
+    if (!card || !layer) return;
 
-    struct tm local_time = {};
-    if (!localtime_r(&item.created_time, &local_time)) return "发布时间未知";
+    lv_area_t coords;
+    lv_obj_get_coords(card, &coords);
+
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.base.layer = layer;
+    line.color = lv_color_black();
+    line.width = 1;
+    line.dash_width = 4;
+    line.dash_gap = 3;
+    line.opa = LV_OPA_COVER;
+
+    auto draw_side = [&](lv_coord_t x1, lv_coord_t y1,
+                         lv_coord_t x2, lv_coord_t y2) {
+        line.p1.x = x1;
+        line.p1.y = y1;
+        line.p2.x = x2;
+        line.p2.y = y2;
+        lv_draw_line(layer, &line);
+    };
+    draw_side(coords.x1, coords.y1, coords.x2, coords.y1);
+    draw_side(coords.x2, coords.y1, coords.x2, coords.y2);
+    draw_side(coords.x2, coords.y2, coords.x1, coords.y2);
+    draw_side(coords.x1, coords.y2, coords.x1, coords.y1);
+}
+
+std::string FormatPublishedTime(const MemosManager::Item& item) {
+    if (!item.has_created_time) return "时间未知";
+
+    struct tm beijing = {};
+    if (!memos_clock::ToBeijingTime(item.created_time, &beijing)) {
+        return "时间未知";
+    }
 
     // Local time fields are validated by the platform, but leave enough room
     // for the compiler's widest integer expansion of each format directive.
     char formatted[96] = {};
-    std::snprintf(formatted, sizeof(formatted), "发布于 %04d-%02d-%02d %02d:%02d",
-                  local_time.tm_year + 1900, local_time.tm_mon + 1,
-                  local_time.tm_mday, local_time.tm_hour, local_time.tm_min);
+    std::snprintf(formatted, sizeof(formatted), "%04d-%02d-%02d %02d:%02d",
+                  beijing.tm_year + 1900, beijing.tm_mon + 1,
+                  beijing.tm_mday, beijing.tm_hour, beijing.tm_min);
     return formatted;
-}
-
-std::string BuildMemosDocument(const std::vector<MemosManager::Item>& items) {
-    std::size_t total = 0;
-    for (const MemosManager::Item& item : items) total += item.text.size() + 32;
-    if (items.size() > 1) total += (items.size() - 1) * 2;
-
-    std::string document;
-    document.reserve(total);
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        if (i > 0) document += "\n\n";
-        document += FormatPublishedTime(items[i]);
-        document += "\n";
-        document += items[i].text;
-    }
-    return document;
 }
 
 }  // namespace
@@ -85,7 +109,7 @@ void CustomLcdDisplay::SetupMemosUI() {
 
     memos_status_label_ = lv_label_create(memos_page_);
     SetBlackStyle(memos_status_label_, &font_puhui_14_1);
-    lv_obj_set_width(memos_status_label_, 250);
+    lv_obj_set_width(memos_status_label_, 300);
     lv_obj_set_style_text_align(memos_status_label_, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(memos_status_label_, LV_LABEL_LONG_DOT);
     lv_obj_align(memos_status_label_, LV_ALIGN_TOP_RIGHT, -12, 15);
@@ -123,14 +147,38 @@ void CustomLcdDisplay::SetupMemosUI() {
     lv_obj_set_scroll_dir(memos_content_, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(memos_content_, LV_SCROLLBAR_MODE_OFF);
 
-    memos_content_label_ = lv_label_create(memos_content_);
-    SetBlackStyle(memos_content_label_, &font_puhui_16_1);
-    lv_obj_set_pos(memos_content_label_, 0, 0);
-    lv_obj_set_width(memos_content_label_, kMemosContentWidth);
-    lv_obj_set_height(memos_content_label_, LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_all(memos_content_label_, 0, 0);
-    lv_label_set_long_mode(memos_content_label_, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(memos_content_label_, "");
+    memos_empty_label_ = lv_label_create(memos_content_);
+    SetBlackStyle(memos_empty_label_, &font_puhui_16_1);
+    lv_obj_set_pos(memos_empty_label_, 0, 0);
+    lv_obj_set_width(memos_empty_label_, kMemosContentWidth);
+    lv_obj_set_height(memos_empty_label_, LV_SIZE_CONTENT);
+    lv_label_set_text(memos_empty_label_, "暂无备忘录");
+    lv_obj_add_flag(memos_empty_label_, LV_OBJ_FLAG_HIDDEN);
+
+    for (int i = 0; i < kMemosCardCount; ++i) {
+        memos_card_[i] = lv_obj_create(memos_content_);
+        lv_obj_set_pos(memos_card_[i], 0, 0);
+        lv_obj_set_size(memos_card_[i], kMemosContentWidth, 0);
+        lv_obj_set_style_bg_opa(memos_card_[i], LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(memos_card_[i], 0, 0);
+        lv_obj_set_style_pad_all(memos_card_[i], 0, 0);
+        lv_obj_set_style_radius(memos_card_[i], 0, 0);
+        lv_obj_set_style_shadow_width(memos_card_[i], 0, 0);
+        lv_obj_remove_flag(memos_card_[i], LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_event_cb(memos_card_[i], DrawDashedMemoFrame,
+                            LV_EVENT_DRAW_MAIN_END, nullptr);
+
+        memos_card_label_[i] = lv_label_create(memos_card_[i]);
+        SetBlackStyle(memos_card_label_[i], &font_puhui_16_1);
+        lv_obj_set_pos(memos_card_label_[i], kMemosCardPadding,
+                       kMemosCardPadding);
+        lv_obj_set_width(memos_card_label_[i], kMemosCardLabelWidth);
+        lv_obj_set_height(memos_card_label_[i], LV_SIZE_CONTENT);
+        lv_obj_set_style_pad_all(memos_card_label_[i], 0, 0);
+        lv_label_set_long_mode(memos_card_label_[i], LV_LABEL_LONG_WRAP);
+        lv_label_set_text(memos_card_label_[i], "");
+        lv_obj_add_flag(memos_card_label_[i], LV_OBJ_FLAG_HIDDEN);
+    }
 
     // A transparent spacer lets the last scroll page contain its real
     // remainder without forcing the previous page to repeat lines.
@@ -181,22 +229,27 @@ void CustomLcdDisplay::RefreshMemosDisplay() {
     DisplayLockGuard lock(this);
 
     if (!memos_page_ || !memos_status_label_ || !memos_content_ ||
-        !memos_content_label_ || !memos_content_spacer_) {
+        !memos_content_spacer_ || !memos_empty_label_ || !memos_card_[0] ||
+        !memos_card_label_[0]) {
         return;
     }
 
     memos_status_base_.clear();
 
-    const bool has_items = !snapshot.items.empty();
+    const std::size_t visible_count =
+        std::min<std::size_t>(snapshot.items.size(), kMemosVisibleCount);
+    const bool has_items = visible_count > 0;
     char status[64] = {};
     bool show_empty = false;
 
+    // The title time is the last successful refresh in Beijing time, never
+    // the last attempt or the device's local timezone rendering.
     auto format_updated = [&snapshot](char* out, std::size_t out_size) {
-        if (snapshot.last_success >= 1700000000) {
-            struct tm local_time = {};
-            localtime_r(&snapshot.last_success, &local_time);
+        struct tm beijing = {};
+        if (snapshot.last_success >= 1700000000 &&
+            memos_clock::ToBeijingTime(snapshot.last_success, &beijing)) {
             std::snprintf(out, out_size, "更新于 %02d:%02d",
-                          local_time.tm_hour, local_time.tm_min);
+                          beijing.tm_hour, beijing.tm_min);
         } else {
             std::snprintf(out, out_size, "已更新");
         }
@@ -235,28 +288,56 @@ void CustomLcdDisplay::RefreshMemosDisplay() {
     }
     memos_status_base_ = status;
 
+    for (int i = 0; i < kMemosCardCount; ++i) {
+        if (memos_card_[i]) lv_obj_add_flag(memos_card_[i], LV_OBJ_FLAG_HIDDEN);
+        if (memos_card_label_[i]) {
+            lv_label_set_text(memos_card_label_[i], "");
+            lv_obj_add_flag(memos_card_label_[i], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    lv_obj_add_flag(memos_empty_label_, LV_OBJ_FLAG_HIDDEN);
+
     if (!has_items) {
         memos_page_count_ = 0;
         memos_page_index_ = 0;
-        lv_label_set_text(memos_content_label_, show_empty ? "暂无备忘录" : "");
+        if (show_empty) {
+            lv_obj_remove_flag(memos_empty_label_, LV_OBJ_FLAG_HIDDEN);
+        }
         lv_obj_set_height(memos_content_spacer_, 0);
         lv_obj_update_layout(memos_content_);
         ShowMemosPageLocked();
         return;
     }
 
-    const std::string document = BuildMemosDocument(snapshot.items);
-    lv_label_set_text(memos_content_label_, document.c_str());
-    lv_obj_update_layout(memos_content_label_);
-    int content_height = lv_obj_get_height(memos_content_label_);
-    if (content_height < 0) content_height = 0;
+    const int line_height = lv_font_get_line_height(&font_puhui_16_1);
+    int content_height = 0;
+    for (std::size_t i = 0; i < visible_count; ++i) {
+        const MemosManager::Item& item = snapshot.items[i];
 
-    const int page_height = static_cast<int>(memos_page_height_);
-    const uint32_t pages =
-        content_height == 0 ? 0
-                            : static_cast<uint32_t>(
-                                  (content_height + page_height - 1) / page_height);
-    memos_page_count_ = pages;
+        const std::string time_text = FormatPublishedTime(item);
+        const std::string card_text = time_text + "\n" + item.text;
+
+        lv_obj_remove_flag(memos_card_[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(memos_card_label_[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_pos(memos_card_[i], 0, content_height);
+        lv_obj_set_size(memos_card_[i], kMemosContentWidth, 1);
+        lv_label_set_text(memos_card_label_[i], card_text.c_str());
+        lv_obj_update_layout(memos_card_label_[i]);
+        int label_height = lv_obj_get_height(memos_card_label_[i]);
+        if (label_height < 0) label_height = 0;
+        const int card_height = label_height + kMemosCardPadding * 2;
+        lv_obj_set_height(memos_card_[i],
+                          static_cast<lv_coord_t>(card_height));
+        content_height += card_height;
+        if (i + 1 < visible_count) content_height += line_height;
+    }
+
+    memos_page_count_ =
+        content_height == 0
+            ? 0
+            : static_cast<uint32_t>(
+                  (content_height + static_cast<int>(memos_page_height_) - 1) /
+                  static_cast<int>(memos_page_height_));
     if (memos_page_count_ == 0) {
         memos_page_index_ = 0;
     } else if (memos_page_index_ >= memos_page_count_) {
@@ -264,7 +345,10 @@ void CustomLcdDisplay::RefreshMemosDisplay() {
     }
 
     const int total_height =
-        pages == 0 ? 0 : static_cast<int>(pages) * page_height;
+        memos_page_count_ == 0
+            ? 0
+            : static_cast<int>(memos_page_count_) *
+                  static_cast<int>(memos_page_height_);
     const int spacer_height = total_height > content_height
                                   ? total_height - content_height
                                   : 0;

@@ -188,7 +188,9 @@ int main() {
         const memos_todo::Plan removed = memos_todo::BuildPlan(
             {source}, {{"memos/a", "old text"}}, 1, {}, {"memos/a"},
             Epoch("2026-12-28T04:00:00Z"));
-        Expect(removed.removals == std::vector<std::string>{"memos/a"} &&
+        Expect(removed.removals.size() == 1 &&
+                   removed.removals[0].source_id == "memos/a" &&
+                   removed.removals[0].part == 0 &&
                    removed.updates.empty() && removed.additions.empty(),
                "a confirmed upstream removal wins over update and add");
     }
@@ -234,6 +236,205 @@ int main() {
             {}, 0, {}, {}, Epoch("2026-12-28T04:00:00Z"));
         Expect(duplicates.additions.size() == 1,
                "duplicate API entries produce only one automatic todo");
+    }
+    {
+        const std::string numbered =
+            "1、订正A本,311.\n"
+            "2.在A本上默写卡通词组,签字.\n"
+            "3、完成《课练》(8第一课时.\n"
+            "4.背诵8卡通,提交视频.\n"
+            "5、预习跟读(名课文录音,3遍,作标注.";
+        const SourceMemo source =
+            Source("memos/homework", numbered.c_str(),
+                   "2026-12-27T16:30:00Z");
+        const std::vector<memos_todo::TodoPart> parts =
+            memos_todo::SplitSourceParts(source);
+        Expect(parts.size() == 5,
+               "a five-line numbered Memos becomes five todo parts");
+        if (parts.size() == 5) {
+            Expect(parts[0].part == 0 &&
+                       parts[0].content == "1、订正A本,311.",
+                   "the first numbered line keeps its marker and becomes slot zero");
+            Expect(parts[4].part == 4 &&
+                       parts[4].content ==
+                           "5、预习跟读(名课文录音,3遍,作标注.",
+                   "the fifth numbered line becomes slot four");
+        }
+        const memos_todo::Plan plan = memos_todo::BuildPlan(
+            {source}, {}, 0, {}, {}, Epoch("2026-12-28T04:00:00Z"));
+        Expect(plan.additions.size() == 5,
+               "all five numbered lines are scheduled as separate todos");
+        if (plan.additions.size() == 5) {
+            Expect(plan.additions[0].part == 0 &&
+                       plan.additions[4].part == 4,
+                   "numbered todos use contiguous part keys");
+            bool any_time = false;
+            for (const memos_todo::NewTodo& todo : plan.additions) {
+                any_time = any_time || !todo.time.empty();
+            }
+            Expect(!any_time,
+                   "durations and lesson numbers are not mistaken for clock times");
+        }
+    }
+    {
+        const std::string content =
+            "作业说明：\n"
+            "请认真完成\n"
+            "1、订正A本,311.\n"
+            "2.在A本上默写卡通词组,签字.\n"
+            "完成后检查并签字";
+        const SourceMemo source =
+            Source("memos/prefixed", content.c_str(),
+                   "2026-12-27T16:30:00Z");
+        const std::vector<memos_todo::TodoPart> parts =
+            memos_todo::SplitSourceParts(source);
+        Expect(parts.size() == 3 && parts[0].part == 0 &&
+                   parts[0].content == "作业说明： 请认真完成 完成后检查并签字",
+               "non-numbered lines merge into one leading todo in source order");
+        Expect(parts.size() == 3 && parts[1].content == "1、订正A本,311." &&
+                   parts[2].content ==
+                       "2.在A本上默写卡通词组,签字.",
+               "numbered lines remain separate after the leading todo");
+    }
+    {
+        const SourceMemo plain =
+            Source("memos/plain", "第一行\n第二行", "2026-12-27T16:30:00Z");
+        const std::vector<memos_todo::TodoPart> parts =
+            memos_todo::SplitSourceParts(plain);
+        Expect(parts.size() == 1 && parts[0].part == 0 &&
+                   parts[0].content == "第一行 第二行",
+               "multiline text without a numbered series stays one todo");
+
+        const SourceMemo date_only =
+            Source("memos/date", "12.28 完成作业", "2026-12-27T16:30:00Z");
+        Expect(memos_todo::SplitSourceParts(date_only).size() == 1,
+               "a lone date-like line is not treated as a numbered series");
+    }
+    {
+        std::string time;
+        Expect(memos_todo::ExtractTodoTime("18:00前交作业", &time) &&
+                   time == "18:00",
+               "an HH:MM deadline is extracted");
+        Expect(memos_todo::ExtractTodoTime("下午5点前提交", &time) &&
+                   time == "17:00",
+               "a Chinese afternoon time is converted to 24-hour form");
+        Expect(memos_todo::ExtractTodoTime("晚上8点半背诵", &time) &&
+                   time == "20:30",
+               "an evening half-past time is extracted");
+        Expect(memos_todo::ExtractTodoTime("上午7点", &time) &&
+                   time == "07:00",
+               "a morning time keeps its 24-hour value");
+        Expect(memos_todo::ExtractTodoTime("中午1点", &time) &&
+                   time == "13:00",
+               "a noon time after 12 is adjusted");
+        Expect(memos_todo::ExtractTodoTime("下午5:30", &time) &&
+                   time == "17:30",
+               "a period prefix also applies to HH:MM");
+        Expect(memos_todo::ExtractTodoTime("18：30", &time) &&
+                   time == "18:30",
+               "a full-width colon is accepted");
+        Expect(memos_todo::ExtractTodoTime("8点15分", &time) &&
+                   time == "08:15",
+               "an explicit minute count is extracted");
+        Expect(memos_todo::ExtractTodoTime("晚上12点", &time) &&
+                   time == "00:00",
+               "midnight is represented as 00:00");
+        const char* no_time[] = {
+            "3遍", "第8卡通", "8第一课时", "311", "12.28",
+            "第8点要求", "25:00", "18:60", "123:45", "完成《课练》",
+        };
+        for (const char* text : no_time) {
+            time = "unchanged";
+            Expect(!memos_todo::ExtractTodoTime(text, &time) &&
+                       time == "unchanged",
+                   "bare numbers, durations, and invalid clocks are not guessed");
+        }
+    }
+    {
+        const SourceMemo source =
+            Source("memos/timed",
+                   "作业说明 18:00前完成\n"
+                   "1、18:00前订正A本\n"
+                   "2、晚上8点半背诵课文",
+                   "2026-12-27T16:30:00Z");
+        const memos_todo::Plan plan = memos_todo::BuildPlan(
+            {source}, {}, 0, {}, {}, Epoch("2026-12-28T04:00:00Z"));
+        Expect(plan.additions.size() == 3,
+               "a leading note and two numbered lines form three todos");
+        if (plan.additions.size() == 3) {
+            Expect(plan.additions[0].content == "作业说明 18:00前完成" &&
+                       plan.additions[0].time == "18:00" &&
+                       plan.additions[0].part == 0,
+                   "the merged leading todo is first and gets its explicit time");
+            Expect(plan.additions[1].content == "1、18:00前订正A本" &&
+                       plan.additions[1].time == "18:00" &&
+                       plan.additions[1].part == 1,
+                   "a timed numbered line keeps its slot and gets HH:MM");
+            Expect(plan.additions[2].time == "20:30" &&
+                       plan.additions[2].part == 2,
+                   "each numbered line gets its own explicit time");
+        }
+    }
+    {
+        const SourceMemo source =
+            Source("memos/a", "任务 18:00", "2026-12-27T16:30:00Z");
+        const memos_todo::Plan changed = memos_todo::BuildPlan(
+            {source}, {{"memos/a", "任务 18:00", 0, "17:00"}}, 1, {}, {},
+            Epoch("2026-12-28T04:00:00Z"));
+        Expect(changed.updates.size() == 1 &&
+                   changed.updates[0].part == 0 &&
+                   changed.updates[0].time == "18:00",
+               "an explicit time change updates the automatic todo");
+        const memos_todo::Plan same = memos_todo::BuildPlan(
+            {source}, {{"memos/a", "任务 18:00", 0, "18:00"}}, 1, {}, {},
+            Epoch("2026-12-28T04:00:00Z"));
+        Expect(same.updates.empty(),
+               "unchanged content and time do not rewrite the todo");
+    }
+    {
+        const SourceMemo source =
+            Source("memos/a", "1、第一项\n2、第二项",
+                   "2026-12-27T16:30:00Z");
+        const memos_todo::Plan partial = memos_todo::BuildPlan(
+            {source}, {}, memos_todo::kMaxLocalItems - 1, {}, {},
+            Epoch("2026-12-28T04:00:00Z"));
+        Expect(partial.additions.size() == 1 &&
+                   partial.skipped_for_capacity == 1 &&
+                   partial.additions[0].part == 0,
+               "numbered parts fill the remaining slots in order");
+
+        const memos_todo::Plan leading = memos_todo::BuildPlan(
+            {Source("memos/lead", "说明\n1、第一项\n2、第二项",
+                    "2026-12-27T16:30:00Z")},
+            {}, memos_todo::kMaxLocalItems - 1, {}, {},
+            Epoch("2026-12-28T04:00:00Z"));
+        Expect(leading.additions.size() == 1 &&
+                   leading.additions[0].content == "说明" &&
+                   leading.skipped_for_capacity == 2,
+               "the merged leading todo uses the last slot before numbered parts");
+    }
+    {
+        const SourceMemo source =
+            Source("memos/a", "1、保留\n2、稍后删除",
+                   "2026-12-27T16:30:00Z");
+        const SourceMemo shortened =
+            Source("memos/a", "1、保留", "2026-12-27T16:30:00Z");
+        const memos_todo::Plan shrunk = memos_todo::BuildPlan(
+            {shortened},
+            {{"memos/a", "1、保留", 0, ""},
+             {"memos/a", "2、稍后删除", 1, ""}},
+            2, {}, {}, Epoch("2026-12-28T04:00:00Z"));
+        Expect(shrunk.removals.size() == 1 &&
+                   shrunk.removals[0].part == 1,
+               "a removed numbered line removes only its matching todo part");
+
+        const memos_todo::Plan removed = memos_todo::BuildPlan(
+            {source},
+            {{"memos/a", "1、保留", 0, ""},
+             {"memos/a", "2、稍后删除", 1, ""}},
+            2, {}, {"memos/a"}, Epoch("2026-12-28T04:00:00Z"));
+        Expect(removed.removals.size() == 2,
+               "source deletion removes every generated part");
     }
 
     std::cout << (checks - failures) << "/" << checks << " checks passed\n";

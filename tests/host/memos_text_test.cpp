@@ -6,6 +6,7 @@
 struct Case {
     const char* input;
     const char* expected;
+    bool preserve_ordered_lists = false;
 };
 
 int main() {
@@ -31,11 +32,13 @@ int main() {
         {"数学作业：认真完成一张试卷(第三单元)", "数学作业：认真完成一张试卷(第三单元)"},
         {"first   line  \n\n\n\nsecond line", "first line\nsecond line"},
         {"  leading spaces  \n  next line  ", "leading spaces\nnext line"},
+        {"1. one\n2) two\n- bullet\n3、three", "1. one\n2) two\nbullet\n3、three", true},
     };
 
     int failed = 0;
     for (std::size_t i = 0; i < cases.size(); ++i) {
-        const std::string actual = memos_text::MarkdownToPlainText(cases[i].input);
+        const std::string actual = memos_text::MarkdownToPlainText(
+            cases[i].input, cases[i].preserve_ordered_lists);
         if (actual != cases[i].expected) {
             std::cerr << "case " << i << " failed\n  expected: [" << cases[i].expected
                       << "]\n  actual:   [" << actual << "]\n";

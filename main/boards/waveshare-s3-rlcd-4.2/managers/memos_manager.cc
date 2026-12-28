@@ -76,6 +76,7 @@ struct ParsedMemo {
     bool is_public = false;
     bool has_content = false;
     std::string text;
+    std::string todo_text;
     bool has_created_time = false;
     std::time_t created_time = 0;
 };
@@ -99,6 +100,8 @@ bool ParseMemoObject(cJSON* memo, ParsedMemo* output) {
     if (cJSON_IsString(content) && content->valuestring) {
         parsed.has_content = true;
         parsed.text = memos_text::MarkdownToPlainText(content->valuestring);
+        parsed.todo_text =
+            memos_text::MarkdownToPlainText(content->valuestring, true);
     }
     cJSON* created = cJSON_GetObjectItemCaseSensitive(memo, "createTime");
     if (cJSON_IsString(created) && created->valuestring) {
@@ -405,6 +408,7 @@ void MemosManager::fetch() {
         Item item;
         item.id = parsed.id;
         item.text = std::move(parsed.text);
+        item.todo_text = std::move(parsed.todo_text);
         item.has_created_time = parsed.has_created_time;
         item.created_time = parsed.created_time;
         items.push_back(std::move(item));
@@ -500,6 +504,7 @@ MemosManager::MemoLookup MemosManager::LookupMemo(
     // the same memo when the server returns the canonical "memos/<uid>" form.
     lookup.item.id = id;
     lookup.item.text = std::move(parsed.text);
+    lookup.item.todo_text = std::move(parsed.todo_text);
     lookup.item.has_created_time = parsed.has_created_time;
     lookup.item.created_time = parsed.created_time;
     lookup.eligible = !parsed.is_public && parsed.has_content &&
@@ -525,6 +530,7 @@ void MemosManager::SyncTodos() {
         memos_todo::SourceMemo source;
         source.id = item.id;
         source.text = item.text;
+        source.todo_text = item.todo_text;
         source.has_created_time = item.has_created_time;
         source.created_time = item.created_time;
         current.push_back(std::move(source));
@@ -588,6 +594,7 @@ void MemosManager::SyncTodos() {
                             memos_todo::SourceMemo source;
                             source.id = candidate;
                             source.text = lookup.item.text;
+                            source.todo_text = lookup.item.todo_text;
                             source.has_created_time =
                                 lookup.item.has_created_time;
                             source.created_time = lookup.item.created_time;

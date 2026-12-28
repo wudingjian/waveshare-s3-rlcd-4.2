@@ -29,6 +29,10 @@ public:
     struct Item {
         std::string id;
         std::string text;
+        // Plain text for todo splitting. Unlike the display text, ordered
+        // list markers such as "1. " are kept so a numbered sequence can be
+        // turned into separate todo rows without changing the Memos page.
+        std::string todo_text;
         bool has_created_time = false;
         std::time_t created_time = 0;
     };

@@ -96,7 +96,9 @@ CustomLcdDisplay::CustomLcdDisplay(esp_lcd_panel_io_handle_t panel_io,
     lv_init();
     lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
     port_cfg.task_priority = 2;
-    port_cfg.timer_period_ms = 50;
+    // 100 ms is enough for the 20 px/s todo marquee (2 px steps) and halves
+    // the CPU/RLCD redraw rate compared with the former 20 Hz UI tick.
+    port_cfg.timer_period_ms = 100;
     lvgl_port_init(&port_cfg);
     lvgl_port_lock(0);
 
@@ -572,6 +574,23 @@ void CustomLcdDisplay::ApplyDisplayMode() {
         case MODE_POMODORO:
             if (pomodoro_page_) lv_obj_remove_flag(pomodoro_page_, LV_OBJ_FLAG_HIDDEN);
             break;
+    }
+
+    // A scrolling label invalidates its area on every LVGL tick. RLCD refresh
+    // sends the full screen over SPI, so keep the marquee active only while
+    // the main screen is actually visible; other pages stop it completely.
+    const lv_label_long_mode_t todo_marquee_mode =
+        display_mode_ == MODE_WEATHER
+            ? LV_LABEL_LONG_SCROLL_CIRCULAR
+            : LV_LABEL_LONG_CLIP;
+    for (int i = 0; i < kMemoCapacity; ++i) {
+        if (memo_row_text_[i]) {
+            lv_label_set_long_mode(memo_row_text_[i], todo_marquee_mode);
+        }
+        if (memo_row_text_shadow_[i]) {
+            lv_label_set_long_mode(memo_row_text_shadow_[i],
+                                   todo_marquee_mode);
+        }
     }
 }
 

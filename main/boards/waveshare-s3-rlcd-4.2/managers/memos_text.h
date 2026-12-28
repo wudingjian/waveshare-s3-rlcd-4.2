@@ -91,7 +91,8 @@ inline std::string trim_ascii(const std::string& text) {
     return text.substr(start, end - start);
 }
 
-inline std::string strip_block_markdown(const std::string& input) {
+inline std::string strip_block_markdown(
+    const std::string& input, bool preserve_ordered_lists = false) {
     std::string out;
     out.reserve(input.size());
     bool in_fence = false;
@@ -152,6 +153,7 @@ inline std::string strip_block_markdown(const std::string& input) {
                 while (q < line.size() && is_ascii_digit(static_cast<unsigned char>(line[q]))) ++q;
                 if (q < line.size() && (line[q] == '.' || line[q] == ')') &&
                     q + 1 < line.size() && (line[q + 1] == ' ' || line[q + 1] == '\t')) {
+                    if (preserve_ordered_lists) break;
                     p = q + 2;
                     continue;
                 }
@@ -454,14 +456,16 @@ inline std::string inline_parse(const std::string& text, int depth) {
 
 }  // namespace detail
 
-inline std::string MarkdownToPlainText(const std::string& input) {
+inline std::string MarkdownToPlainText(
+    const std::string& input, bool preserve_ordered_lists = false) {
     std::string clean;
     clean.reserve(input.size());
     for (char c : input) {
         if (c == '\r' || c == '\0') continue;
         clean.push_back(c);
     }
-    std::string blocks = detail::strip_block_markdown(clean);
+    std::string blocks =
+        detail::strip_block_markdown(clean, preserve_ordered_lists);
     std::string inline_text = detail::inline_parse(blocks, 0);
     std::string decoded = detail::decode_entities(inline_text);
     return detail::normalize_and_filter(decoded);

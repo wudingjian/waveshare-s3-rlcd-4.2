@@ -149,6 +149,8 @@ inline std::vector<memos_todo::LocalMirror> ReadMirrors() {
         memos_todo::LocalMirror mirror;
         mirror.source_id = id;
         mirror.content = memo::GetString(item, "c");
+        mirror.part = memo::GetInt(item, "memos_part", 0);
+        mirror.time = memo::GetString(item, "t");
         mirrors.push_back(std::move(mirror));
     }
     cJSON_Delete(array);
@@ -181,7 +183,9 @@ inline ApplyResult Reconcile(
         cJSON* item = cJSON_GetArrayItem(array, i);
         const std::string id = memo::GetString(item, "memos_id");
         if (!memos_todo::IsUsableSourceId(id)) continue;
-        mirrors.push_back({id, memo::GetString(item, "c")});
+        mirrors.push_back({id, memo::GetString(item, "c"),
+                           memo::GetInt(item, "memos_part", 0),
+                           memo::GetString(item, "t")});
     }
     const std::vector<std::string> suppressed = LoadSuppressedLocked();
     const memos_todo::Plan plan = memos_todo::BuildPlan(
@@ -192,8 +196,10 @@ inline ApplyResult Reconcile(
     for (int i = cJSON_GetArraySize(array) - 1; i >= 0; --i) {
         cJSON* item = cJSON_GetArrayItem(array, i);
         const std::string id = memo::GetString(item, "memos_id");
+        const memos_todo::TodoKey key{
+            id, memo::GetInt(item, "memos_part", 0)};
         if (!memos_todo::IsUsableSourceId(id) ||
-            !Contains(plan.removals, id)) {
+            !memos_todo::ContainsKey(plan.removals, key)) {
             continue;
         }
         cJSON_DeleteItemFromArray(array, i);
@@ -205,7 +211,8 @@ inline ApplyResult Reconcile(
         const int count = cJSON_GetArraySize(array);
         for (int i = 0; i < count; ++i) {
             cJSON* candidate = cJSON_GetArrayItem(array, i);
-            if (memo::GetString(candidate, "memos_id") == update.source_id) {
+            if (memo::GetString(candidate, "memos_id") == update.source_id &&
+                memo::GetInt(candidate, "memos_part", 0) == update.part) {
                 item = candidate;
                 break;
             }
@@ -213,6 +220,12 @@ inline ApplyResult Reconcile(
         if (!item) continue;
         cJSON_DeleteItemFromObject(item, "c");
         if (!cJSON_AddStringToObject(item, "c", update.content.c_str())) {
+            result.storage_error = true;
+            break;
+        }
+        cJSON_DeleteItemFromObject(item, "t");
+        if (!update.time.empty() &&
+            !cJSON_AddStringToObject(item, "t", update.time.c_str())) {
             result.storage_error = true;
             break;
         }
@@ -226,13 +239,21 @@ inline ApplyResult Reconcile(
                 !cJSON_AddStringToObject(item, "c", addition.content.c_str()) ||
                 !cJSON_AddStringToObject(item, "d", addition.date.c_str()) ||
                 !cJSON_AddNumberToObject(item, "p", addition.priority) ||
+                !cJSON_AddNumberToObject(item, "memos_part", addition.part) ||
                 !cJSON_AddStringToObject(item, "memos_id",
                                          addition.source_id.c_str())) {
                 if (item) cJSON_Delete(item);
                 result.storage_error = true;
                 break;
             }
-            // All-day means no "t" field; it intentionally has no 00:00 time.
+            if (!addition.time.empty() &&
+                !cJSON_AddStringToObject(item, "t", addition.time.c_str())) {
+                cJSON_Delete(item);
+                result.storage_error = true;
+                break;
+            }
+            // All-day means no "t" field; timed Memos parts carry an explicit
+            // HH:MM reminder/auto-completion time.
             cJSON_AddItemToArray(array, item);
             ++result.added;
         }

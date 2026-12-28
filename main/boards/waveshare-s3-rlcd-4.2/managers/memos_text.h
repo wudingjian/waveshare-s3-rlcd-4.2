@@ -286,7 +286,13 @@ inline std::string normalize_and_filter(const std::string& input) {
             i = next;
             continue;
         }
-        if (is_ascii_space(static_cast<unsigned char>(cp)) || is_unicode_space(cp)) {
+        // Only inspect the low byte as ASCII whitespace for actual ASCII
+        // code points. CJK characters such as "三" (U+4E09, low byte 0x09)
+        // and "张" (U+5F20, low byte 0x20) must not be mistaken for tabs or
+        // spaces and silently removed.
+        if ((cp <= 0x7F &&
+             is_ascii_space(static_cast<unsigned char>(cp))) ||
+            is_unicode_space(cp)) {
             pending_space = true;
             i = next;
             continue;

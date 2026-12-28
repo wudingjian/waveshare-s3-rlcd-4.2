@@ -31,6 +31,21 @@ LV_FONT_DECLARE(font_puhui_16_1);
 
 #define TAG "waveshare_rlcd_4_2"
 
+static const char* ResetReasonName(esp_reset_reason_t reason) {
+    switch (reason) {
+        case ESP_RST_POWERON:   return "power-on";
+        case ESP_RST_BROWNOUT:  return "brownout";
+        case ESP_RST_PANIC:     return "panic";
+        case ESP_RST_INT_WDT:   return "interrupt-watchdog";
+        case ESP_RST_TASK_WDT:  return "task-watchdog";
+        case ESP_RST_WDT:       return "watchdog";
+        case ESP_RST_DEEPSLEEP: return "deep-sleep";
+        case ESP_RST_SW:        return "software";
+        case ESP_RST_SDIO:      return "sdio";
+        default:                return "unknown";
+    }
+}
+
 class CustomBoard : public WifiBoard {
 private:
     i2c_master_bus_handle_t i2c_bus_;
@@ -997,6 +1012,9 @@ private:
 
 public:
     CustomBoard() : boot_button_(BOOT_BUTTON_GPIO), user_button_(USER_BUTTON_GPIO) {    
+        const esp_reset_reason_t reset_reason = esp_reset_reason();
+        ESP_LOGI(TAG, "复位原因: %s (%d)", ResetReasonName(reset_reason),
+                 static_cast<int>(reset_reason));
         provisioning::RegisterProvisioningService();
         InitializeI2c();
         InitializeSensors();  // 在 I2C 初始化后立即初始化传感器

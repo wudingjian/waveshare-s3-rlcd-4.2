@@ -25,9 +25,9 @@ constexpr int kMemosContentTop = 56;
 constexpr int kMemosContentBottomMargin = 8;
 constexpr int kMemosSideMargin = 12;
 constexpr int kMemosContentWidth = 400 - kMemosSideMargin * 2;
-constexpr int kMemosCardPadding = 6;
+constexpr int kMemosCardSidePadding = 6;
 constexpr int kMemosCardLabelWidth =
-    kMemosContentWidth - kMemosCardPadding * 2;
+    kMemosContentWidth - kMemosCardSidePadding * 2;
 constexpr int kMemosVisibleCount = 3;
 
 void SetBlackStyle(lv_obj_t* obj, const lv_font_t* font) {
@@ -170,8 +170,10 @@ void CustomLcdDisplay::SetupMemosUI() {
 
         memos_card_label_[i] = lv_label_create(memos_card_[i]);
         SetBlackStyle(memos_card_label_[i], &font_puhui_16_1);
-        lv_obj_set_pos(memos_card_label_[i], kMemosCardPadding,
-                       kMemosCardPadding);
+        // Keep text on the same vertical line grid as the page height. The
+        // outer frame uses the line box itself, so scrolling by whole lines
+        // can never cut through half a glyph.
+        lv_obj_set_pos(memos_card_label_[i], kMemosCardSidePadding, 0);
         lv_obj_set_width(memos_card_label_[i], kMemosCardLabelWidth);
         lv_obj_set_height(memos_card_label_[i], LV_SIZE_CONTENT);
         lv_obj_set_style_pad_all(memos_card_label_[i], 0, 0);
@@ -325,7 +327,11 @@ void CustomLcdDisplay::RefreshMemosDisplay() {
         lv_obj_update_layout(memos_card_label_[i]);
         int label_height = lv_obj_get_height(memos_card_label_[i]);
         if (label_height < 0) label_height = 0;
-        const int card_height = label_height + kMemosCardPadding * 2;
+        const int line_count =
+            line_height > 0
+                ? (label_height + line_height - 1) / line_height
+                : 1;
+        const int card_height = std::max(1, line_count) * line_height;
         lv_obj_set_height(memos_card_[i],
                           static_cast<lv_coord_t>(card_height));
         content_height += card_height;

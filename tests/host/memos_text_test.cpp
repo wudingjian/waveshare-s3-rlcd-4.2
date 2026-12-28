@@ -28,6 +28,7 @@ int main() {
         {"![img](x)word", "word"},
         {"[**bold link**](https://x)", "bold link"},
         {"\\*literal\\* and 中文", "*literal* and 中文"},
+        {"数学作业：认真完成一张试卷(第三单元)", "数学作业：认真完成一张试卷(第三单元)"},
         {"first   line  \n\n\n\nsecond line", "first line\nsecond line"},
         {"  leading spaces  \n  next line  ", "leading spaces\nnext line"},
     };

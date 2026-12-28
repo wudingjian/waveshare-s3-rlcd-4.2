@@ -35,6 +35,7 @@
 #include "managers/memo_utils.h"
 #include "managers/memo_storage.h"
 #include "managers/memos_manager.h"
+#include "managers/memos_todo.h"
 
 LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(font_puhui_14_italic);
@@ -215,6 +216,13 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
     int stored_count = cJSON_GetArraySize(arr);
     for (int i = stored_count - 1; i >= 0; i--) {
         cJSON *item = cJSON_GetArrayItem(arr, i);
+        if (memos_todo::IsPreviousDayMirror(
+                memo::GetString(item, "memos_id"),
+                memo::GetString(item, "d"), today)) {
+            cJSON_DeleteItemFromArray(arr, i);
+            changed = true;
+            continue;
+        }
         if (memo::IsExpiredCompleted(item, today)) {
             if (memo::IsRepeating(item)) {
                 memo::ReopenRepeating(item);
@@ -232,7 +240,7 @@ void CustomLcdDisplay::RefreshMemoDisplayInternal() {
             ESP_LOGE(TAG, "保存跨日待办清理结果失败");
         }
         if (new_json) cJSON_free(new_json);
-        ESP_LOGI(TAG, "已处理昨日完成的待办（一次性项删除，重复项恢复）");
+        ESP_LOGI(TAG, "已清理昨日待办（过期 Memos 自动项删除；已完成一次性项删除，重复项恢复）");
     }
 
     int count = cJSON_GetArraySize(arr);

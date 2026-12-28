@@ -160,6 +160,29 @@ int main() {
                "fallback notification ids are never used for synchronization");
     }
     {
+        Expect(memos_todo::IsPreviousDayMirror(
+                   "memos/today", "2026-12-27", "2026-12-28"),
+               "an automatic todo from yesterday expires on the next day");
+        Expect(!memos_todo::IsPreviousDayMirror(
+                   "memos/today", "2026-12-28", "2026-12-28"),
+               "today's automatic todo is kept");
+        Expect(!memos_todo::IsPreviousDayMirror(
+                   "memos/today", "2026-12-29", "2026-12-28"),
+               "a future local date is not expired");
+        Expect(!memos_todo::IsPreviousDayMirror(
+                   "", "2026-12-27", "2026-12-28"),
+               "manual todos without a Memos source never expire automatically");
+        Expect(!memos_todo::IsPreviousDayMirror(
+                   "fallback:123", "2026-12-27", "2026-12-28"),
+               "fallback ids cannot trigger date-based deletion");
+        Expect(!memos_todo::IsPreviousDayMirror(
+                   "memos/today", "bad-date", "2026-12-28"),
+               "malformed dates are not treated as expired");
+        Expect(!memos_todo::IsPreviousDayMirror(
+                   "memos/today", "2026-12-27", "1970-01-01"),
+               "an unsynchronized clock does not delete automatic todos");
+    }
+    {
         const SourceMemo source =
             Source("memos/a", "new text", "2026-12-27T16:30:00Z");
         const memos_todo::Plan removed = memos_todo::BuildPlan(

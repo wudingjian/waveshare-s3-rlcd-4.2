@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <ctime>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -86,6 +87,25 @@ inline bool BeijingDate(std::time_t epoch, std::string* date) {
 
 inline bool IsUsableCalendarDate(const std::string& date) {
     return date.size() == 10 && date.substr(0, 4) >= "2024";
+}
+
+inline bool IsComparableDate(const std::string& date) {
+    if (date.size() != 10 || date[4] != '-' || date[7] != '-') return false;
+    for (int position : {0, 1, 2, 3, 5, 6, 8, 9}) {
+        if (date[position] < '0' || date[position] > '9') return false;
+    }
+    return date.substr(0, 4) >= "2024";
+}
+
+// Mirrored Memos todos are only for their source day. The main todo refresh
+// removes them on the next day even if they were never completed; manual
+// todos have no memos_id and are never selected by this rule.
+inline bool IsPreviousDayMirror(const std::string& source_id,
+                                const std::string& date,
+                                const std::string& today) {
+    if (!IsUsableSourceId(source_id)) return false;
+    if (!IsComparableDate(date) || !IsComparableDate(today)) return false;
+    return date < today;
 }
 
 // A todo is one line. Newlines and runs of ASCII whitespace become one space;

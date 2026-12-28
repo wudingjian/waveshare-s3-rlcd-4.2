@@ -37,6 +37,17 @@ int main() {
     Expect(!memos_clock::ToBeijingTime(1798416900, nullptr),
            "null output is rejected");
 
+    Expect(memos_clock::RefreshEpochAt(1798416900, 1000, 11000) ==
+               1798416890,
+           "refresh epoch subtracts elapsed monotonic age");
+    Expect(memos_clock::RefreshEpochAt(1798445700, 1000, 11000) ==
+               1798445690,
+           "NTP wall-clock correction also shifts reconstructed refresh epoch");
+    Expect(memos_clock::RefreshEpochAt(1798416900, 0, 11000) == 0,
+           "missing monotonic timestamp is invalid");
+    Expect(memos_clock::RefreshEpochAt(500, 1000, 2001000) == 0,
+           "elapsed age older than epoch is rejected");
+
     std::cout << (checks - failures) << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

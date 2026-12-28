@@ -247,9 +247,19 @@ void CustomLcdDisplay::RefreshMemosDisplay() {
     // The title time is the last successful refresh in Beijing time, never
     // the last attempt or the device's local timezone rendering.
     auto format_updated = [&snapshot](char* out, std::size_t out_size) {
+        time_t shown_success = snapshot.last_success;
+        if (snapshot.last_success_uptime_ms != 0 &&
+            snapshot.last_success >= 1700000000) {
+            const uint32_t now_uptime_ms = static_cast<uint32_t>(
+                xTaskGetTickCount() * portTICK_PERIOD_MS);
+            const time_t corrected = memos_clock::RefreshEpochAt(
+                time(nullptr), snapshot.last_success_uptime_ms,
+                now_uptime_ms);
+            if (corrected >= 1700000000) shown_success = corrected;
+        }
         struct tm beijing = {};
-        if (snapshot.last_success >= 1700000000 &&
-            memos_clock::ToBeijingTime(snapshot.last_success, &beijing)) {
+        if (shown_success >= 1700000000 &&
+            memos_clock::ToBeijingTime(shown_success, &beijing)) {
             std::snprintf(out, out_size, "更新于 %02d:%02d",
                           beijing.tm_hour, beijing.tm_min);
         } else {

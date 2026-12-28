@@ -39,6 +39,9 @@ public:
     void RLCD_SetPixel(uint16_t x, uint16_t y, uint8_t color);
     // 将缓冲区内容刷新到屏幕
     void RLCD_Display();
+    // 通知调用方本次整屏 SPI 传输已经完成（在 LCD 完成回调中触发）
+    using ColorDoneCallback = void (*)(void *user_ctx);
+    void SetColorDoneCallback(ColorDoneCallback callback, void *user_ctx);
     // 设置屏幕对比度 (0x00-0x1F)
     void SetContrast(uint8_t level);
 
@@ -61,6 +64,8 @@ private:
 
     // SPI IO 句柄
     esp_lcd_panel_io_handle_t io_handle_ = nullptr;
+    ColorDoneCallback color_done_callback_ = nullptr;
+    void *color_done_ctx_ = nullptr;
 
     // 1-bit 显示缓冲区
     uint8_t *DispBuffer = nullptr;
@@ -78,8 +83,11 @@ private:
     void Set_ResetIOLevel(uint8_t level);
     void RLCD_SendCommand(uint8_t Reg);
     void RLCD_SendData(uint8_t Data);
-    void RLCD_Sendbuffera(uint8_t *Data, int len);
+    esp_err_t RLCD_Sendbuffera(uint8_t *Data, int len);
     void RLCD_Reset();
+    static bool OnColorTransDone(esp_lcd_panel_io_handle_t panel_io,
+                                 esp_lcd_panel_io_event_data_t *edata,
+                                 void *user_ctx);
 };
 
 #endif

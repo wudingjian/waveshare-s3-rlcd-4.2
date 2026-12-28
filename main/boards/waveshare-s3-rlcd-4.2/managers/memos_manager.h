@@ -38,6 +38,7 @@ public:
         std::vector<Item> items;
         uint32_t version = 0;
         time_t last_success = 0;
+        uint32_t last_success_uptime_ms = 0;
         time_t last_attempt = 0;
         int http_status = 0;
     };

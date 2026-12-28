@@ -68,8 +68,10 @@ void CustomLcdDisplay::Lvgl_flush_cb(lv_display_t * disp, const lv_area_t * area
             buffer++;
         }
     }
+    // Completion is reported asynchronously by the LCD color-done callback.
+    // Signalling ready here as well would let LVGL reuse the SPI buffer while
+    // the previous full-screen transfer is still in flight.
     rlcd->RLCD_Display();
-    lv_disp_flush_ready(disp);
 }
 
 // ===== 构造 / 析构 =====
@@ -101,6 +103,12 @@ CustomLcdDisplay::CustomLcdDisplay(esp_lcd_panel_io_handle_t panel_io,
     uint8_t *lvgl_buffer1 = (uint8_t *)heap_caps_malloc(lvgl_buffer_size, MALLOC_CAP_SPIRAM);
     assert(lvgl_buffer1);
     lv_display_set_buffers(display_, lvgl_buffer1, NULL, lvgl_buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    rlcd_->SetColorDoneCallback(
+        [](void *user_ctx) {
+            auto *self = static_cast<CustomLcdDisplay *>(user_ctx);
+            if (self && self->display_) lv_disp_flush_ready(self->display_);
+        },
+        this);
 
     // 3. 初始化 RLCD 屏幕
     ESP_LOGI(TAG, "初始化 RLCD 屏幕");

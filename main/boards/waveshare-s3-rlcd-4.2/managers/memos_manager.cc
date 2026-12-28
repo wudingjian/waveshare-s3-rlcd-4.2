@@ -359,6 +359,8 @@ void MemosManager::fetch() {
         snapshot_.items = std::move(items);
         snapshot_.state = snapshot_.items.empty() ? State::EMPTY : State::OK;
         snapshot_.last_success = time(nullptr);
+        snapshot_.last_success_uptime_ms =
+            static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS);
         snapshot_.http_status = status_code;
         snapshot_.version++;
     }

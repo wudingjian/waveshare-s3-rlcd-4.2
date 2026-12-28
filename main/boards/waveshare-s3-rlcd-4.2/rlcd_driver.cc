@@ -21,12 +21,18 @@ RlcdDriver::RlcdDriver(spi_display_config_t spiconfig, int width, int height,
     esp_err_t ret;
     spi_bus_config_t buscfg = {};
     int transfer = width_ * height_;
+    // DispBuffer lives in PSRAM. ESP-IDF's SPI DMA path therefore needs a
+    // temporary internal-RAM bounce buffer for each queued color transaction.
+    // Splitting a full-screen refresh into small chunks bounds that temporary
+    // allocation to about 2 KiB, so it still succeeds when TLS/audio traffic
+    // has reduced free internal SRAM to a few kilobytes.
+    static constexpr int kColorTransferChunkBytes = 2048;
     buscfg.miso_io_num = -1;
     buscfg.mosi_io_num = mosi_;
     buscfg.sclk_io_num = scl_;
     buscfg.quadwp_io_num = -1;
     buscfg.quadhd_io_num = -1;
-    buscfg.max_transfer_sz = transfer;
+    buscfg.max_transfer_sz = kColorTransferChunkBytes;
     ret = spi_bus_initialize(spi_host, &buscfg, SPI_DMA_CH_AUTO);
     ESP_ERROR_CHECK(ret);
 
@@ -37,8 +43,13 @@ RlcdDriver::RlcdDriver(spi_display_config_t spiconfig, int width, int height,
     io_config.lcd_cmd_bits = 8;
     io_config.lcd_param_bits = 8;
     io_config.spi_mode = 0;
-    io_config.trans_queue_depth = 7;
+    // We serialize full-screen transfers below, so a deep queue is not needed
+    // and would only hold scarce internal DMA-capable memory.
+    io_config.trans_queue_depth = 1;
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)spi_host, &io_config, &io_handle_));
+    esp_lcd_panel_io_callbacks_t callbacks = {};
+    callbacks.on_color_trans_done = OnColorTransDone;
+    ESP_ERROR_CHECK(esp_lcd_panel_io_register_event_callbacks(io_handle_, &callbacks, this));
 
     // 配置复位引脚
     gpio_config_t gpio_conf = {};
@@ -124,8 +135,25 @@ void RlcdDriver::RLCD_SendData(uint8_t Data) {
     ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io_handle_, -1, &Data, 1));
 }
 
-void RlcdDriver::RLCD_Sendbuffera(uint8_t *Data, int len) {
-    ESP_ERROR_CHECK(esp_lcd_panel_io_tx_color(io_handle_, -1, Data, len));
+esp_err_t RlcdDriver::RLCD_Sendbuffera(uint8_t *Data, int len) {
+    return esp_lcd_panel_io_tx_color(io_handle_, -1, Data, len);
+}
+
+bool RlcdDriver::OnColorTransDone(esp_lcd_panel_io_handle_t panel_io,
+                                  esp_lcd_panel_io_event_data_t *edata,
+                                  void *user_ctx) {
+    (void)panel_io;
+    (void)edata;
+    auto *self = static_cast<RlcdDriver *>(user_ctx);
+    if (self && self->color_done_callback_) {
+        self->color_done_callback_(self->color_done_ctx_);
+    }
+    return false;
+}
+
+void RlcdDriver::SetColorDoneCallback(ColorDoneCallback callback, void *user_ctx) {
+    color_done_callback_ = callback;
+    color_done_ctx_ = user_ctx;
 }
 
 void RlcdDriver::RLCD_Reset() {
@@ -196,7 +224,27 @@ void RlcdDriver::RLCD_Display() {
     RLCD_SendData(0x00);
     RLCD_SendData(0xC7);
     RLCD_SendCommand(0x2c);
-    RLCD_Sendbuffera(DispBuffer, DisplayLen);
+
+    // esp_lcd_panel_io_tx_color is asynchronous. LVGL is notified through
+    // OnColorTransDone only after this transfer finishes, so it will not start
+    // another flush while the display buffer is still in use. Retry a transient
+    // allocation failure instead of letting ESP_ERROR_CHECK abort the device.
+    esp_err_t err = ESP_FAIL;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        err = RLCD_Sendbuffera(DispBuffer, DisplayLen);
+        if (err == ESP_OK) break;
+        if (err != ESP_ERR_NO_MEM) break;
+        ESP_LOGW(TAG, "RLCD SPI color queue full, retry %d/3", attempt + 1);
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "RLCD SPI color transfer failed: %s", esp_err_to_name(err));
+        // No completion callback will fire for a rejected transaction. Let
+        // LVGL continue so a later refresh can try again.
+        if (color_done_callback_) {
+            color_done_callback_(color_done_ctx_);
+        }
+    }
 }
 
 void RlcdDriver::SetContrast(uint8_t level) {

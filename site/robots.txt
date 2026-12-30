@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://s.laowu.de/sitemap.xml
+Sitemap: https://study.laowu.de/sitemap.xml

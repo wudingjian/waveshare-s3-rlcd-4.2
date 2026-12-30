@@ -8,7 +8,7 @@
 
 本项目是独立开源项目；下文只介绍本仓库已经实现的能力。除伴学主线外，它还是一台能语音对话、看天气、做番茄钟、常显温湿度和时间的桌面终端。
 
-![AI 智能伴学机主界面：显示时间、天气、温湿度、待办与底部 AI 单行栏](screenshots/z1a4kx-0.webp)
+![AI 智能伴学机主界面：显示时间、天气、温湿度、待办与底部 AI 单行栏](screenshots/nalyzk-0.webp)
 
 - 演示视频：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 - 上游项目：[ZhouhaoJiang/xiaozhi-esp32](https://github.com/ZhouhaoJiang/xiaozhi-esp32)

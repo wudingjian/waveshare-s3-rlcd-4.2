@@ -15,6 +15,7 @@
 - 演示视频：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 - 上游项目：[ZhouhaoJiang/xiaozhi-esp32](https://github.com/ZhouhaoJiang/xiaozhi-esp32)
 - 硬件平台：[Waveshare ESP32-S3-RLCD-4.2 硬件仓库](https://github.com/waveshareteam/ESP32-S3-RLCD-4.2) · [设备文档](https://docs.waveshare.net/ESP32-S3-RLCD-4.2/)
+- 版本记录：[版本迭代与修改记录](CHANGELOG.md)
 
 **目录：** [功能亮点](#功能亮点) · [界面预览](#界面预览) · [四页桌面界面](#四页桌面界面) · [伴学流程](#伴学流程) · [远端 Memos 备忘录](#远端-memos-备忘录) · [天气看板与环境信息](#天气看板与环境信息) · [番茄钟与白噪音](#番茄钟与白噪音) · [AI 语音助手与 MCP](#ai-语音助手与-mcp) · [按键](#按键) · [硬件](#硬件) · [配网与服务配置](#配网与服务配置) · [编译方法](#编译方法) · [烧录固件](#烧录固件) · [项目结构](#项目结构) · [能力范围](#能力范围)
 
@@ -217,12 +218,15 @@
 
 1. 打开 GitHub 仓库的 **Actions** 页面。
 2. 选择 **Build and Release ESP32 Firmware**。
-3. 直接点击 **Run workflow**，不需要填写天气 Key/Host 或其他凭证。
-4. 运行完成后：
-   - 生成的固件位于 GitHub Release，标签为 `YYYY.MM.DD-HHMMSS`；
-   - 同时作为 Actions artifact 上传，保留 30 天。
+3. 在 [CHANGELOG.md](CHANGELOG.md) 的“未发布”一节记录本次改动。
+4. 点击 **Run workflow**，不需要填写天气 Key/Host 或其他凭证。
+5. 运行完成后：
+   - Release 标签为 `YYYY.MM.DD-HHMMSS`，标题为“版本号（构建时间）”，例如 `2.2.8（2026.12.28-044526）`；
+   - Release notes 自动取自 CHANGELOG 中填写的“未发布”内容；
+   - 发布成功后，工作流会把“未发布”内容归档到对应版本标题，并重新建立空的“未发布”一节；
+   - 固件同时作为 Actions artifact 上传，保留 30 天。
 
-工作流直接使用仓库中的公开板级配置，并在构建前检查其中没有凭证宏。发布固件后，在设备配网页设置服务凭证。
+“未发布”为空时，工作流会在构建前停止，避免产生没有更新说明的 Release。工作流直接使用仓库中的公开板级配置，并在构建前检查其中没有凭证宏。发布固件后，在设备配网页设置服务凭证。
 
 ### 方式二：本机 Docker 编译
 
@@ -294,13 +298,18 @@ esptool.py --chip esp32s3 -b 460800 \
 ## 项目结构
 
 ```text
+CHANGELOG.md                          版本迭代与修改记录
 main/                                 ESP-IDF 固件源码
 main/boards/waveshare-s3-rlcd-4.2/    板级代码、界面、MCP 工具和详细文档
+local_components/esp-wifi-connect/    本地维护的 Wi-Fi 配网组件
 scripts/release.py                    自动选择板型、构建并打包固件
+scripts/release_notes.py              从 CHANGELOG 生成 Release 标题、notes 并归档
 partitions/                           分区表
 screenshots/                          界面与刷写说明截图
+site/                                 官网静态站点
 tests/host/                           Memos、天气、配网等主机侧测试
 .github/workflows/build-release.yml   GitHub Actions 自动构建和发布固件
+.github/workflows/pages.yml           GitHub Pages 自动部署官网
 ```
 
 ## 能力范围

@@ -21,7 +21,7 @@ dependencies:
   78/esp_lcd_nv3023: ~1.0.0
   78/esp-wifi-connect:
     version: ~3.0.2
-    override_path: ../local_components/78__esp-wifi-connect
+    override_path: ../local_components/esp-wifi-connect
   espressif/esp_audio_effects: ~1.2.1
   espressif/esp_audio_codec: ~2.4.1
   78/esp-ml307: ~3.6.3

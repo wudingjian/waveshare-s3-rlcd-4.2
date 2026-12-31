@@ -6,6 +6,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: firmware-release
+  cancel-in-progress: false
+
 env:
   IDF_VERSION: "v5.5.2"
   BOARD_NAME: "waveshare-s3-rlcd-4.2"
@@ -25,6 +29,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Verify public configuration has no embedded credentials
         run: |
@@ -48,6 +54,16 @@ jobs:
           print("Public config contains no provider credential macros")
           PY
 
+      - name: Prepare release title and notes
+        id: release_meta
+        run: |
+          python3 scripts/release_notes.py prepare \
+            --version-file CMakeLists.txt \
+            --changelog CHANGELOG.md \
+            --tag "${{ steps.version.outputs.version }}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --github-output "$GITHUB_OUTPUT"
+
       - name: Build firmware using Docker
         run: |
           docker run --rm \
@@ -64,11 +80,11 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Release ${{ steps.version.outputs.version }}
+          name: ${{ steps.release_meta.outputs.title }}
           tag_name: ${{ steps.version.outputs.version }}
+          body_path: ${{ steps.release_meta.outputs.notes_path }}
           draft: false
           prerelease: false
-          generate_release_notes: true
           files: |
             releases/*.zip
         env:
@@ -80,3 +96,32 @@ jobs:
           name: firmware-${{ steps.version.outputs.version }}
           path: releases/*.zip
           retention-days: 30
+
+      - name: Record release in CHANGELOG.md
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release_notes.py finalize \
+            --version-file CMakeLists.txt \
+            --changelog CHANGELOG.md \
+            --tag "${{ steps.version.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then
+            echo "CHANGELOG.md is already up to date"
+            exit 0
+          fi
+          git commit -m "Record release in CHANGELOG.md"
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:${TARGET_BRANCH}"; then
+              echo "CHANGELOG.md published"
+              exit 0
+            fi
+            echo "Push rejected; rebasing on origin/${TARGET_BRANCH} (attempt ${attempt})"
+            git fetch origin "${TARGET_BRANCH}"
+            git rebase "origin/${TARGET_BRANCH}"
+          done
+          echo "Unable to push CHANGELOG.md after 3 attempts" >&2
+          exit 1

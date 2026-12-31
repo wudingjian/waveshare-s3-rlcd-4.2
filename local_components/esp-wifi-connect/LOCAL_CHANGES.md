@@ -6,6 +6,9 @@ The component remains under its upstream MIT license. It is selected with
 `override_path` in `main/idf_component.yml`; do not edit the generated
 `managed_components` copy.
 
+The fork is stored at `local_components/esp-wifi-connect`; the dependency
+itself keeps its upstream key `78/esp-wifi-connect` in `main/idf_component.yml`.
+
 Changes specific to this project:
 
 - Add `wifi_provisioning_extension.h`, an opt-in board callback interface for

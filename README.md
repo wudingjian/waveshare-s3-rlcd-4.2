@@ -16,6 +16,7 @@
 - 上游项目：[ZhouhaoJiang/xiaozhi-esp32](https://github.com/ZhouhaoJiang/xiaozhi-esp32)
 - 硬件平台：[Waveshare ESP32-S3-RLCD-4.2 硬件仓库](https://github.com/waveshareteam/ESP32-S3-RLCD-4.2) · [设备文档](https://docs.waveshare.net/ESP32-S3-RLCD-4.2/)
 - 版本记录：[版本迭代与修改记录](CHANGELOG.md)
+- 维护手册：[仓库维护手册（新手版）](MAINTENANCE.md)
 
 **目录：** [功能亮点](#功能亮点) · [界面预览](#界面预览) · [四页桌面界面](#四页桌面界面) · [伴学流程](#伴学流程) · [远端 Memos 备忘录](#远端-memos-备忘录) · [天气看板与环境信息](#天气看板与环境信息) · [番茄钟与白噪音](#番茄钟与白噪音) · [AI 语音助手与 MCP](#ai-语音助手与-mcp) · [按键](#按键) · [硬件](#硬件) · [配网与服务配置](#配网与服务配置) · [编译方法](#编译方法) · [烧录固件](#烧录固件) · [项目结构](#项目结构) · [能力范围](#能力范围)
 
@@ -299,6 +300,7 @@ esptool.py --chip esp32s3 -b 460800 \
 
 ```text
 CHANGELOG.md                          版本迭代与修改记录
+MAINTENANCE.md                        新手维护手册
 main/                                 ESP-IDF 固件源码
 main/boards/waveshare-s3-rlcd-4.2/    板级代码、界面、MCP 工具和详细文档
 local_components/esp-wifi-connect/    本地维护的 Wi-Fi 配网组件

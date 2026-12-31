@@ -921,6 +921,45 @@ code {
   stroke-width: 2.2;
 }
 
+.hardware-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-top: 24px;
+}
+
+.hardware-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green-deep);
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.5;
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+.hardware-links a:hover {
+  text-decoration: underline;
+}
+
+.hardware-links svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  transition: transform 0.2s ease;
+}
+
+.hardware-links a:hover svg {
+  transform: translateX(3px);
+}
+
 .spec-card {
   position: relative;
   padding: 31px;

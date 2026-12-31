@@ -12,6 +12,7 @@
 
 - 演示视频：[B站视频 BV1PsfhBCEqA](https://www.bilibili.com/video/BV1PsfhBCEqA)
 - 上游项目：[ZhouhaoJiang/xiaozhi-esp32](https://github.com/ZhouhaoJiang/xiaozhi-esp32)
+- 硬件平台：[Waveshare ESP32-S3-RLCD-4.2 硬件仓库](https://github.com/waveshareteam/ESP32-S3-RLCD-4.2) · [设备文档](https://docs.waveshare.net/ESP32-S3-RLCD-4.2/)
 
 **目录：** [功能亮点](#功能亮点) · [界面预览](#界面预览) · [四页桌面界面](#四页桌面界面) · [伴学流程](#伴学流程) · [远端 Memos 备忘录](#远端-memos-备忘录) · [天气看板与环境信息](#天气看板与环境信息) · [番茄钟与白噪音](#番茄钟与白噪音) · [AI 语音助手与 MCP](#ai-语音助手与-mcp) · [按键](#按键) · [硬件](#硬件) · [配网与服务配置](#配网与服务配置) · [编译方法](#编译方法) · [烧录固件](#烧录固件) · [项目结构](#项目结构) · [能力范围](#能力范围)
 
@@ -306,6 +307,8 @@ tests/host/                           Memos、天气、配网等主机侧测试
 
 ## 相关链接
 
+- [Waveshare ESP32-S3-RLCD-4.2 硬件仓库](https://github.com/waveshareteam/ESP32-S3-RLCD-4.2)
+- [ESP32-S3-RLCD-4.2 设备文档](https://docs.waveshare.net/ESP32-S3-RLCD-4.2/)
 - [Memos 仓库](https://github.com/usememos/memos) · [Memos 官网](https://usememos.com/)
 - [XiaoZhi ESP32 上游项目](https://github.com/78/xiaozhi-esp32) · [本仓库的上游源码](https://github.com/ZhouhaoJiang/xiaozhi-esp32)
 - [Waveshare 官方 Wiki](https://www.waveshare.com/wiki/ESP32-S3-RLCD-4.2)
